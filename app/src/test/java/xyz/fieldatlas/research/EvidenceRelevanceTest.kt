@@ -700,4 +700,32 @@ class EvidenceRelevanceTest {
         val why = "How does lining up decimal points work when you add numbers?"
         assertTrue(EvidenceRelevance.keep(listOf(steps), FtsQuery.from(why)!!.terms, question = why).isEmpty())
     }
+
+    @Test fun formulaQuestionKeepsTheTextbookSectionWithTheEquation() {
+        // Issue #32: "What is the formula for a z-score?" found nothing in the statistics collection.
+        val text = "The standard normal distribution is a normal distribution of standardized values called z-scores. " +
+            "A z-score is measured in units of the standard deviation.\nThe transformation z = \$\\frac{x-μ}{σ}\$ " +
+            "produces the distribution Z ~ N(0, 1)."
+        val section = Evidence("openstax-introductory-statistics-m46980", "m46980:0",
+            "The Normal Distribution — The Standard Normal Distribution", "https://openstax.org/x", text, 0.0)
+        val variance = Evidence("openstax-introductory-statistics-m46929", "m46929:0",
+            "Descriptive Statistics — Measures of the Spread of the Data", "https://openstax.org/y",
+            "The variance is the average of the squares of the deviations.\ns = \$\\sqrt{\\frac{Σ(x-\\bar{x})^2}{n-1}}\$", 0.0)
+        for (q in listOf("What is the formula for a z-score?", "How do I calculate a z-score?")) {
+            assertEquals(q, listOf(section), EvidenceRelevance.keep(listOf(variance, section), FtsQuery.from(q)!!.terms, question = q))
+        }
+        // An encyclopedia article with the same words and an equals sign is not a worked formula.
+        val q = "What is the formula for a z-score?"
+        val article = section.copy(documentId = "wikipedia-standard-score", title = "Standard score — Usage")
+        assertTrue(EvidenceRelevance.keep(listOf(article), FtsQuery.from(q)!!.terms, question = q).isEmpty())
+    }
+
+    @Test fun formulaSubjectReadsTheAskedThing() {
+        assertEquals("z-score", EvidenceRelevance.formulaSubject("What is the formula for a z-score?"))
+        assertEquals("z-score", EvidenceRelevance.formulaSubject("z-score formula"))
+        assertEquals("standard deviation", EvidenceRelevance.formulaSubject("how do i calculate the standard deviation"))
+        assertEquals("slope of a line", EvidenceRelevance.formulaSubject("How do I find the slope of a line?"))
+        assertEquals(null, EvidenceRelevance.formulaSubject("What is a z-score?"))
+        assertEquals(null, EvidenceRelevance.formulaSubject("How do I get to the station from my hotel near the old harbour?"))
+    }
 }

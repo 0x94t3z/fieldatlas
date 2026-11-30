@@ -103,6 +103,11 @@ object EvidenceRelevance {
     private val metadataLine = Regex("^\\s*(?:PMID \\d+|(?:Year|Journal|Authors?|DOI|PMCID|Published|Publication types?|Keywords|MeSH):)")
     private val conceptPattern = Regex("^concept match ([0-9.]+)$")
     private val textbooks = listOf("openstax-")
+    private val formulaForms = listOf(
+        Regex("(?i)\\b(?:formula|equation)s?\\s+(?:for|of)\\s+(?:the\\s+|an?\\s+)?(.+)$"),
+        Regex("(?i)^(?:what\\s+is\\s+)?(?:the\\s+)?(.+?)\\s+(?:formula|equation)s?$"),
+        Regex("(?i)^how\\s+(?:do|can|could|should|would)\\s+(?:i|we|you)\\s+(?:calculate|compute|work\\s+out|find|get|determine)\\s+(?:the\\s+|an?\\s+)?(.+)$"))
+    private val equation = Regex("\\\\frac|\\\\sqrt|\\S\\s*=\\s*\\S")
     private val lookupWrappers = setOf("best", "recommend", "suggest", "find", "list", "listed", "which", "where")
     private val genericTerms = setOf(
         "study", "studies", "report", "reports", "result", "results", "outcome", "outcomes",
@@ -240,7 +245,7 @@ object EvidenceRelevance {
         val overviewAnchors = evidence.filter {
             isRequestedOverview(it, question) && hasOverviewStatement(it, overview)
         }
-        return rankByPassage(evidence.filter { item ->
+        val kept = rankByPassage(evidence.filter { item ->
             // Source-only changes answer policy, not the topic an encyclopedia overview is
             // about. Keep ordinary files, findings and non-overview reference sections on
             // their existing source-specific path; no English definition is required there.
@@ -272,6 +277,35 @@ object EvidenceRelevance {
                     containsPhrase(item.title.substringBefore(" — ") + " " + topicalText(item.text), subject)
                 })
         }, subjects.ifEmpty { relevanceTerms })
+        return kept.ifEmpty { formulaPassages(evidence, question) }
+    }
+
+    /** "What is the formula for a z-score?", "z-score formula" and "How do I calculate a z-score?" ask for a
+     * formula. A textbook gives it as an equation ("z = (x − μ)/σ"), not as an "X is …" sentence, so the
+     * explanation rules above drop the very passage that answers. Accept a textbook passage where the asked
+     * subject, as a phrase, sits beside an equation. Only a textbook: an encyclopedia article that mentions a
+     * word and an equals sign somewhere is not a worked formula. */
+    private fun formulaPassages(evidence: List<Evidence>, question: String?): List<Evidence> {
+        if (question == null) return emptyList()
+        val subject = formulaSubject(question) ?: return emptyList()
+        val phrase = Regex("(?i)(?<![\\p{L}\\p{N}])" + subject.split(Regex("[\\s-]+")).joinToString("[\\s-]+") { Regex.escape(it) } +
+            "(?:e?s)?(?![\\p{L}\\p{N}])")
+        fun nearEquation(item: Evidence): Boolean {
+            val lines = item.text.lines()
+            return lines.indices.any { i -> phrase.containsMatchIn(lines[i]) && lines.subList(i, minOf(lines.size, i + 3)).any(equation::containsMatchIn) }
+        }
+        // The passage that uses the phrase most first: a section about the subject repeats it.
+        return evidence.filter { textbooks.any(it.documentId::startsWith) && nearEquation(it) }
+            .sortedWith(compareByDescending<Evidence> { phrase.findAll(it.text).count() }.thenByDescending { phrase.containsMatchIn(it.title) })
+    }
+
+    /** The subject of a formula question: "the formula for a z-score" -> "z-score", "z-score formula" -> "z-score",
+     * "how do I calculate the standard deviation" -> "standard deviation". Null when the question is not one. */
+    internal fun formulaSubject(question: String): String? {
+        val asked = QuestionText.normalised(QuestionSubject.text(question)).trim().trimEnd('?', '.', '!').trim()
+        val subject = formulaForms.firstNotNullOfOrNull { it.find(asked)?.groupValues?.get(1) }?.trim() ?: return null
+        val words = subject.split(Regex("\\s+"))
+        return subject.takeIf { words.size in 1..4 && words.none { it.lowercase() in setOf("i", "it", "this", "that", "my") } }
     }
 
     /** A question can name a precise multiword topic while using different words
