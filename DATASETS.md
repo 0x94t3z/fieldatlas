@@ -21,6 +21,7 @@ The 1.4.0 release measurements ([sets 4 to 6](docs/evaluation.md#140-release-bui
 | Biology & longevity: search by meaning (`biology-meaning`) | 2026.11.03 | 133,028,790 | `55ba2a229d0842233de44d59ba557cdacf18f64fe0642c68bad3ab247edb18ea` | bge-small-en-v1.5 vectors of every Biology & longevity passage, clustered and compressed; no text (1.4.8 and later) | CC BY 4.0, CC BY 3.0, CC0 1.0, US Government work, MIT (encoder) | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/835614ae13dae3aa8066ce58e673e0aff67d0a9a/biology-meaning/2026.11.03) |
 | Practical skills (`practical-skills`) | 2026.11.14-leviathan | 760,913 | `19f5c8be66f4955fc99d0a70d47abe47edcb7980df3c9da83c46e679d53079f9` | USDA Complete Guide to Home Canning (2015), FEMA Are You Ready? (2020), CDC, NWS and USGS pages and fact sheets, ATP 3-50.21 (2018), fetched 13 November 2026 | US government work | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/c7d623e43d4c35db9036db8b21e4e47f5f70a0d3/practical-skills/2026.11.14-leviathan/practical-skills-2026.11.14-leviathan.fapack) |
 | Mathematics: Prealgebra (`openstax-maths-stats`) | 0.1.1-leviathan | 1,601,662 | `18b66f6bb4fe3ea02495f3cc126c3a80ff3ad8f296491899c78e07a52e5ae545` | OpenStax Prealgebra 2e, its 60 numbered sections with their glossaries, extracted from openstax/osbooks-prealgebra-bundle at pinned commit 7fcdabf0364f3b308c0190557dfc961b579b374c (19 February 2026) | CC BY 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/b528aa8c6b759f2c97e58c61d90067241554db59/openstax-maths-stats/0.1.1-leviathan/openstax-maths-stats-0.1.1-leviathan.fapack) |
+| Mathematics: Introductory statistics (`openstax-introductory-statistics`) | 0.1.0-leviathan | 1,872,927 | `0ff4caf21edd5ed73ee372d5f2c2f6a942f8658ee39ce83a5f51ff0ccf0e1cb8` | OpenStax Introductory Statistics 2e, its 13 chapter introductions, 80 numbered sections with their glossaries and two appendices, extracted from openstax/osbooks-introductory-statistics-bundle at pinned commit 50ec91749080bb040b57bb40c34337cacc994cba (17 March 2026) | CC BY 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/45005d6173dfd07d68f9a8962462d161b8be1a18/openstax-introductory-statistics/0.1.0-leviathan/openstax-introductory-statistics-0.1.0-leviathan.fapack) |
 
 **Where to download.** Every collection is hosted on Hugging Face, in
 [Field Atlas Knowledge Packs](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge) and
@@ -364,11 +365,12 @@ commit.
 
 `tools/packs/build_introductory_statistics_pack.py` builds the keyword-only pack
 (`openstax-introductory-statistics`, version `0.1.0`, schema 1) the way the Prealgebra pack is built:
-3,652,129 bytes, SHA-256 `1404c2371a51f6b2276c96a319108fe0af3931a1a35ce3381ddf2390f129eaad` with
-SQLite 3.46.1 (another SQLite version writes the same passages into different bytes), 1,576 passages.
-`0.1.0-leviathan` holds the same passages with a Leviathan 0.2.0 index (`index_pack_for_leviathan.py`,
-`build_dual_search_pack.py`, `package_search_upgrade.py --compressed`). Both carry `ATTRIBUTION.txt`
-inside. It has no meaning-search vectors. The answers run is in `tools/packs/introductory_statistics/`.
+3,652,129 bytes, 1,576 passages, SHA-256 `a929927b5a9ed2269aa386e65f130cffeffa440b241ad54cefd2ad8bf6208e1a` with
+SQLite 3.54.0 (another SQLite version writes the same passages into different bytes).
+`0.1.0-leviathan`, the hosted file, holds the same passages with a Leviathan 0.2.0 index
+(`index_pack_for_leviathan.py`, `build_dual_search_pack.py`, `package_search_upgrade.py --compressed`) and
+installs to 5,056,210 bytes. Both carry `ATTRIBUTION.txt` inside. It has no meaning-search vectors. The
+answers run is in `tools/packs/introductory_statistics/`.
 
 ## Mathematics: Prealgebra (November 14)
 

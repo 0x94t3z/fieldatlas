@@ -196,6 +196,23 @@ class KnowledgeCatalogTest {
         }
     }
 
+    @Test fun introductoryStatisticsDownloadMatchesHostedArtifactInBothCatalogs() {
+        for (name in listOf("catalog.json", "catalog-2.json")) {
+            val pack = KnowledgeCatalog.parse(File("src/main/assets/knowledge/$name").readText()).packs
+                .single { it.id == "openstax-introductory-statistics" }
+            assertEquals("0.1.0-leviathan", pack.version)
+            assertEquals("Mathematics: Introductory statistics", pack.title)
+            assertEquals(1_872_927L, pack.bytes)
+            assertEquals(5_056_210L, pack.installedBytes)
+            assertEquals("0ff4caf21edd5ed73ee372d5f2c2f6a942f8658ee39ce83a5f51ff0ccf0e1cb8", pack.sha256)
+            assertEquals("CC-BY-4.0", pack.license)
+            assertEquals("Science", pack.category)
+            // Not marked recommended while the collection is new.
+            assertFalse(pack.recommended)
+            assertEquals("https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/45005d6173dfd07d68f9a8962462d161b8be1a18/openstax-introductory-statistics/0.1.0-leviathan/openstax-introductory-statistics-0.1.0-leviathan.fapack", pack.url)
+        }
+    }
+
     @Test fun rejectsDuplicateAndInsecureEntries() {
         val valid = """{"id":"biology","version":"1","title":"Biology","description":"Notes","license":"CC0","bytes":100,"sha256":"${"a".repeat(64)}","url":"https://example.org/biology.fapack"}"""
         assertThrows(IllegalArgumentException::class.java) {

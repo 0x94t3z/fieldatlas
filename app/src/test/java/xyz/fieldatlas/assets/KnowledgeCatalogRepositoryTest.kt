@@ -293,8 +293,10 @@ class KnowledgeCatalogRepositoryTest {
 
     @Test fun apkCatalogSurvivesOlderSixTopicCacheAndRefreshOffline() = runBlocking {
         val bundled = KnowledgeCatalog.parse(File("src/main/assets/knowledge/catalog.json").readText())
-        // An older cache: before the crypto, meaning-search, practical skills and prealgebra packs were added.
-        val old = bundled.packs.filterNot { it.id in setOf("crypto-ethereum", "encyclopedia-index", "practical-skills", "openstax-maths-stats") }
+        // An older cache: before the crypto, meaning-search, practical skills, prealgebra and statistics packs were added.
+        val old = bundled.packs.filterNot {
+            it.id in setOf("crypto-ethereum", "encyclopedia-index", "practical-skills", "openstax-maths-stats", "openstax-introductory-statistics")
+        }
             .map { pack ->
                 when (pack.id) {
                     "osm-essentials", "osm-vegan-places", "wikivoyage-guides" ->

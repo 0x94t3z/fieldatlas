@@ -43,6 +43,7 @@ download catalog ([sizes, sources and checksums](../DATASETS.md#collections-the-
 | Biology & longevity | about 1.08 GB (2.86 GB installed) | 48,286 open-access ageing and longevity papers from PubMed Central, OpenStax Biology 2e, MedlinePlus health and genetics summaries and ageing databases; not medical advice |
 | Practical skills | about 0.8 MB (2.2 MB installed) | Home canning, safe water, getting ready for floods, storms and earthquakes, shelter, fire and navigation, quoted from USDA, FEMA, CDC, National Weather Service, USGS and US Army guides; not first aid or medical advice |
 | Mathematics: Prealgebra | about 1.6 MB (4.3 MB installed) | OpenStax Prealgebra 2e in 60 sections: whole numbers, fractions, decimals, percents, equations, geometry, polynomials and graphs, with worked examples, exercises and glossaries |
+| Mathematics: Introductory statistics | about 1.9 MB (5.1 MB installed) | OpenStax Introductory Statistics 2e in 13 chapters: sampling, probability, distributions, confidence intervals, hypothesis tests and regression, with worked examples, exercises, solutions and glossaries |
 
 Library also offers a **search by meaning** download for the Encyclopedia (about 889 MB), Travel guides (about
 77 MB) and Biology & longevity (about 134 MB), once that collection is installed. Each finds the collection's
