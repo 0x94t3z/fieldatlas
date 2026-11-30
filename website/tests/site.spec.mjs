@@ -141,7 +141,7 @@ test('the contributor card states the pool, the rules and the dev holding, and s
   await expect(card.locator('.contribute-lead')).toContainText('Posts and promotion don’t count.');
   await expect(card.getByRole('link', { name: 'Open tasks' })).toHaveAttribute('href', /label%3Areward/);
   await expect(card.getByRole('link', { name: 'How it works' })).toHaveAttribute('href', 'https://github.com/0x94t3z/fieldatlas/blob/main/CONTRIBUTING.md#contributor-rewards');
-  await expect(card.locator('.pool-note')).toHaveText('From 1,000,000,000 ATLAS put into a separate pool wallet on 1 November 2026. Only the maintainer signs for it, and it is not locked.');
+  await expect(card.locator('.pool-note')).toHaveText('500,000,000 ATLAS in total for contributor rewards, in a separate pool wallet. Only the maintainer signs for it, and it is not locked.');
   await expect(card.getByRole('note', { name: 'Safety' })).toHaveText('Nobody from Field Atlas will ever ask for a key, a seed phrase or a payment.');
   await expect(card.locator('.contribute-disclosure')).toContainText('The rest belongs to the dev, to use as they choose, including funding further work on Field Atlas.');
   await expect(page.locator('#rewards-pool a')).toHaveAttribute('href', 'https://basescan.org/address/0x1111111111111111111111111111111111111111');

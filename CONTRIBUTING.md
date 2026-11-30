@@ -102,7 +102,7 @@ creator fees and creator allocation go to the Field Atlas dev. Field Atlas did n
 token to pay contributors.
 
 **Disclosure.** The dev's wallets receive the creator fees and the creator allocation: 15 billion ATLAS, vesting until
-26 September 2027. 1 billion ATLAS from the dev's holdings was moved into a separate contributor pool. The rest
+26 September 2027. 500 million ATLAS from the dev's holdings is set aside for contributors, in a separate pool. The rest
 belongs to the dev, who may use it as they choose, including to fund more work on Field Atlas.
 
 **A second token.** On 3 November 2026 the maintainer launched a different token, also called ATLAS, on Robinhood Chain
@@ -121,8 +121,8 @@ Their holdings and trades in both tokens are public on [Basescan](https://basesc
 
 ### The pool
 
-Rewards are paid only from the contributor pool, never from the dev's own holdings. On 1 November 2026,
-1,000,000,000 ATLAS was put into the pool, a Safe wallet on Base:
+Rewards are paid only from the contributor pool, never from the dev's own holdings. The total for contributor
+rewards is 500,000,000 ATLAS, held in a Safe wallet on Base:
 
 `0x527C6fb80013882280CE4DB88E720F0fd8b1AEa2`
 

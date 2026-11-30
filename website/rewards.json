@@ -6,7 +6,7 @@
     "chainId": 8453,
     "token": "0xb462a5039a540883508ee37b5cf3999647557ba3",
     "decimals": 18,
-    "poolSize": 1000000000,
+    "poolSize": 500000000,
     "maxPerTask": 50000000,
     "perPersonMonthly": 50000000,
     "monthlyTotal": 100000000,
