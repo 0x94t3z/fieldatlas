@@ -150,9 +150,10 @@
       "issue": 0,
       "amount": 50000000,
       "address": "0x2481E29895b43e87e547a50fB0BB5aa1E70585EB",
-      "status": "proposed",
+      "status": "paid",
       "safeTxHash": "0x4deb84788207d07e6433754a297948d9dd5ffdfcf28fe14fa68325f4ced40f23",
-      "nonce": 9
+      "nonce": 9,
+      "tx": "0x121b20e5b7d9efbff285344cebe6927894e48d172e13da2d82129e088158c23e"
     },
     {
       "date": "2026-12-02",
@@ -163,9 +164,10 @@
       "issue": 26,
       "amount": 20000000,
       "address": "0xfFDd2f83555c64d1CaA17f5646C08b80013ED38b",
-      "status": "proposed",
+      "status": "paid",
       "safeTxHash": "0x208e63c724ea8cafdb60477c4543e13a6c8638b7a90f62a0fbd7982d8bb7eb06",
-      "nonce": 10
+      "nonce": 10,
+      "tx": "0x068d36ffe2c62459dea1002275acf37ec1bd200a8b516285b7d0ff88355bfac8"
     },
     {
       "date": "2026-12-02",
@@ -176,9 +178,10 @@
       "issue": 0,
       "amount": 20000000,
       "address": "0x0A66a9dEF221Efc698b6bbecA82cAE6729A8aba8",
-      "status": "proposed",
+      "status": "paid",
       "safeTxHash": "0xa238c21c3692a302e4c7f11e421c7b9654ccc595fb0bf6f58fb23b5b334195aa",
-      "nonce": 11
+      "nonce": 11,
+      "tx": "0x47d14824cbb46ef9bbb14ef731fb7095c78c788688121e16965fdfdd4cc5e903"
     }
   ]
 }
