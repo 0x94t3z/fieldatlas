@@ -21,6 +21,8 @@ data class CatalogState(
     val refreshing: Boolean = false,
     val error: String? = null,
     val lastCheckedMillis: Long? = null,
+    /** The newest app any catalog so far has listed. */
+    val app: AppRelease? = null,
 )
 
 /** Preserve the running transfer's size, title and cancel control across catalog refreshes. */
@@ -38,8 +40,7 @@ class KnowledgeCatalogRepository(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
-    private val mutable = MutableStateFlow(CatalogState(
-        runCatching {
+    private val mutable = MutableStateFlow(runCatching {
             cache.inputStream().use { input ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
@@ -50,9 +51,8 @@ class KnowledgeCatalogRepository(
                     output.write(buffer, 0, count)
                 }
                 parse(output.toByteArray())
-            }.let { merge(bundled.packs, it.packs) }
-        }.getOrDefault(bundled.packs),
-    ))
+            }.let { CatalogState(merge(bundled.packs, it.packs), app = AppRelease.newest(bundled.app, it.app)) }
+        }.getOrDefault(CatalogState(bundled.packs, app = bundled.app)))
     val state: StateFlow<CatalogState> = mutable.asStateFlow()
 
     /** Accept once at download initiation; refresh cannot mutate this immutable entry. */
@@ -68,9 +68,10 @@ class KnowledgeCatalogRepository(
                 val bytes = fetch()
                 val catalog = parse(bytes)
                 val packs = merge(mutable.value.packs, catalog.packs)
+                val app = AppRelease.newest(mutable.value.app, catalog.app)
                 // Persist the effective list, so a stale server cannot roll back a previously
                 // discovered edition after restart. Validate the merged cache before writing it.
-                val savedBytes = Json.encodeToString(KnowledgeCatalog(1, packs)).encodeToByteArray()
+                val savedBytes = Json.encodeToString(KnowledgeCatalog(1, packs, app)).encodeToByteArray()
                 parse(savedBytes)
                 currentCoroutineContext().ensureActive()
                 cache.parentFile?.let { check(it.isDirectory || it.mkdirs()) }
@@ -80,7 +81,7 @@ class KnowledgeCatalogRepository(
                     currentCoroutineContext().ensureActive()
                     Files.move(staging.toPath(), cache.toPath(), StandardCopyOption.ATOMIC_MOVE,
                         StandardCopyOption.REPLACE_EXISTING)
-                    mutable.value = CatalogState(packs, lastCheckedMillis = clock())
+                    mutable.value = CatalogState(packs, lastCheckedMillis = clock(), app = app)
                 } finally { staging.delete() }
             }
         } catch (cancel: CancellationException) {

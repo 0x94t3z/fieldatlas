@@ -12,7 +12,9 @@ import java.security.MessageDigest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -110,6 +112,35 @@ class AppContainer(context: Context) {
     )
     val catalogState = catalogRepository.state
     suspend fun refreshKnowledgeCatalog() = catalogRepository.refresh()
+    private val appUpdateDownload = xyz.fieldatlas.assets.AppUpdateDownload(
+        File(appContext.filesDir, "app-update"), xyz.fieldatlas.BuildConfig.VERSION_CODE, modelScope)
+    init {
+        // Drops an installed or superseded update's file and offers a finished one again after a restart.
+        modelScope.launch {
+            catalogRepository.state.map { it.app }.distinctUntilChanged().collect { appUpdateDownload.tidy(it) }
+        }
+    }
+    val appUpdates = xyz.fieldatlas.ui.more.AppUpdates(
+        catalogRepository.state, appUpdateDownload, xyz.fieldatlas.BuildConfig.VERSION_NAME, xyz.fieldatlas.BuildConfig.VERSION_CODE,
+        offersUpdates = appContext.packageName == RELEASE_PACKAGE,
+        scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main),
+        refresh = ::refreshKnowledgeCatalog,
+        install = ::installAppUpdate,
+    )
+
+    private suspend fun installAppUpdate(): xyz.fieldatlas.assets.AppUpdateInstall.Step {
+        val ready = appUpdateDownload.state.value as? xyz.fieldatlas.assets.AppUpdateState.Ready
+            ?: return xyz.fieldatlas.assets.AppUpdateInstall.Step.Refused("Download the update first.")
+        // Reading the APK's signature hashes the whole file: off the main thread.
+        val problem = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            xyz.fieldatlas.assets.AppUpdateInstall.problem(appContext, ready.file, ready.release)
+        }
+        if (problem != null) {
+            appUpdateDownload.discard(ready.release, problem)
+            return xyz.fieldatlas.assets.AppUpdateInstall.Step.Refused(problem)
+        }
+        return xyz.fieldatlas.assets.AppUpdateInstall.install(appContext, ready.file)
+    }
     private val knowledgePackDownload = KnowledgePackDownload(appContext.filesDir, registry, importer, storageFootprint)
     val backgroundDownloads: BackgroundAssetDownloads by lazy { BackgroundAssetDownloads(appContext, this) }
     private val mutablePacks = MutableStateFlow<List<InstalledAsset>>(emptyList())
@@ -690,6 +721,8 @@ class AppContainer(context: Context) {
     }
 
     private companion object {
+        /** The published app's id; a debug build has another and no listed APK can update it. */
+        const val RELEASE_PACKAGE = "xyz.fieldatlas"
         fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }

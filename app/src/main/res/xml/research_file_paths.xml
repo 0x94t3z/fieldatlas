@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="research-camera" path="research-camera/" />
+    <!-- A verified app update, handed to Android's installer. -->
+    <files-path name="app-update" path="app-update/" />
 </paths>

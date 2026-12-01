@@ -50,6 +50,10 @@ fun MoreScreen(
     val readingSettings = readAloud?.settings?.collectAsState()?.value
     val naturalReady = readAloud?.natural?.state?.collectAsState()?.value == xyz.fieldatlas.speech.NaturalVoice.State.Ready
     val phoneVoice = readAloud?.phoneVoice?.collectAsState()?.value
+    val updates = LocalAppUpdates.current
+    val updateCatalog = updates?.catalog?.collectAsState()?.value
+    val updateState = updates?.download?.state?.collectAsState()?.value
+    val updateRelease = updates?.offered(updateCatalog?.app)
     val busy = inferenceState == InferenceState.Loading || inferenceState == InferenceState.Generating
     val loaded = inferenceState == InferenceState.Ready || inferenceState == InferenceState.Generating
     val status = when (inferenceState) {
@@ -91,6 +95,12 @@ fun MoreScreen(
                 SettingRow(FieldAtlasIcons.Offline, "Offline readiness", "Model, collections and voice.", onClick = { sheet = "readiness" })
                 MoreDivider()
                 SettingRow(FieldAtlasIcons.Info, "App & device", "Version, phone and storage.", onClick = { sheet = "device" })
+                if (updates != null && updateCatalog != null && updateState != null) {
+                    MoreDivider()
+                    val text = appUpdateRowText(updates.installedVersionName, updateCatalog, updateRelease, updateState)
+                    SettingRow(FieldAtlasIcons.Download, text.title, text.detail, chevron = updateRelease != null,
+                        onClick = { if (updateRelease != null) sheet = "update" else if (!updateCatalog.refreshing) updates.check() })
+                }
             }
         }
         item {
@@ -112,6 +122,7 @@ fun MoreScreen(
     }
     when (sheet) {
         "licences" -> LicenceSheet { sheet = null }
+        "update" -> if (updates != null && updateRelease != null) AppUpdateSheet(updates, updateRelease) { sheet = null }
         "reading" -> readAloud?.let { xyz.fieldatlas.ui.research.ReadingAloudSheet(it) { sheet = null } }
         "device" -> DeviceInfoSheet(proof, packs, onTechnical = { sheet = "technical" }, onDismiss = { sheet = null })
         "technical" -> TechnicalDetailsSheet(proof, onBack = { sheet = "device" }, onDismiss = { sheet = null })

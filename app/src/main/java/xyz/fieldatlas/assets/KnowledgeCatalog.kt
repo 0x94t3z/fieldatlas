@@ -4,7 +4,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-data class KnowledgeCatalog(val schemaVersion: Int, val packs: List<KnowledgeCatalogEntry>) {
+data class KnowledgeCatalog(
+    val schemaVersion: Int,
+    val packs: List<KnowledgeCatalogEntry>,
+    /** The newest published app; 1.4.11 and earlier ignore it. */
+    val app: AppRelease? = null,
+) {
     companion object {
         fun parse(json: String): KnowledgeCatalog = Json { ignoreUnknownKeys = true }.decodeFromString<KnowledgeCatalog>(json).also { catalog ->
             require(catalog.schemaVersion == 1) { "Unsupported knowledge catalog version" }
@@ -12,6 +17,7 @@ data class KnowledgeCatalog(val schemaVersion: Int, val packs: List<KnowledgeCat
             require(catalog.packs.map { it.id to it.version }.distinct().size == catalog.packs.size) {
                 "Knowledge catalog contains duplicate pack versions"
             }
+            catalog.app?.validate()
             catalog.packs.forEach { pack ->
                 require(pack.id.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) { "Invalid pack id" }
                 require(pack.version.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) { "Invalid pack version" }

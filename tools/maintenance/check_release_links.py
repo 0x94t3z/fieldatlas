@@ -34,8 +34,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "0x94t3z/fieldatlas"
 TAG = r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?"
+# The catalog's "app" entry is the in-app update; listing it before its release is published breaks every update check.
 DEFAULT_FILES = ("README.md", "MODELS.md", "docs/installation.md", "docs/releases/current.md", "website/index.html",
-                 "website/README.md")
+                 "website/README.md", "app/src/main/assets/knowledge/catalog-2.json")
 
 
 def link_pattern(repo: str) -> re.Pattern[str]:
