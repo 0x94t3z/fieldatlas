@@ -8,7 +8,8 @@ invisible to readers. So each kind of link is checked for what a reader would ge
   or a redirect to it (30x), which it does only for an uploaded asset of a published release;
 - a release page (`releases/tag/vX`): the release must be published (not a draft), read from the
   GitHub API, unless a download of the same tag already proved it;
-- a file at a tag (`blob/vX/MODELS.md`): the page must exist (200).
+- a file at a tag (`blob/vX/MODELS.md`): the file must exist (200), asked of raw.githubusercontent.com,
+  which serves the same file; github.com often answers page requests from CI and build machines with 503.
 
 Redirects are not followed, so no asset is downloaded. Set GITHUB_TOKEN to avoid the API's
 unauthenticated rate limit. This script blocks nothing by itself: CI runs it after a push, the
@@ -144,7 +145,13 @@ def _http_head_once(url: str) -> int:
         return error.code
 
 
-http_head = retrying(_http_head_once)
+def raw_url(url: str) -> str:
+    """The raw.githubusercontent.com address of a `blob/TAG/path` link; any other link unchanged."""
+    m = re.match(rf"https://github\.com/([^/]+/[^/]+)/blob/({TAG})/(.+)$", url)
+    return f"https://raw.githubusercontent.com/{m[1]}/{m[2]}/{m[3]}" if m else url
+
+
+http_head = retrying(lambda url: _http_head_once(raw_url(url)))
 
 
 def api_release(repo: str) -> Release:

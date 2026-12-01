@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { links, problems, retrying } from '../tools/check-release-links.mjs';
+import { links, problems, rawUrl, retrying } from '../tools/check-release-links.mjs';
 
 const BASE = 'https://github.com/0x94t3z/fieldatlas';
 // Published v1.4.1 with fieldatlas.apk; v1.1.9 a tag without a release; v1.5.0 a draft.
@@ -48,4 +48,9 @@ test('a temporary server error is asked again; a missing file or a lasting outag
   assert.equal(calls, 1);
   assert.equal(await retrying(async () => 503, [1, 1], sleep)('x'), 503);
   await assert.rejects(retrying(async () => { throw new Error('no network'); }, [1], sleep)('x'), /no network/);
+});
+
+test('a file link is asked of raw GitHub', () => {
+  assert.equal(rawUrl(`${BASE}/blob/v1.4.11/tools/README.md`), 'https://raw.githubusercontent.com/0x94t3z/fieldatlas/v1.4.11/tools/README.md');
+  assert.equal(rawUrl(`${BASE}/releases/tag/v1.4.11`), `${BASE}/releases/tag/v1.4.11`);
 });

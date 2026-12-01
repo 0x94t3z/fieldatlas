@@ -2,7 +2,7 @@
 
 import unittest
 
-from tools.maintenance.check_release_links import links, problems, retrying
+from tools.maintenance.check_release_links import links, problems, raw_url, retrying
 
 BASE = "https://github.com/0x94t3z/fieldatlas"
 
@@ -102,6 +102,12 @@ class RetryTest(unittest.TestCase):
     def test_a_release_answer_is_returned_as_is(self):
         release = {"draft": False}
         self.assertIs(retrying(lambda tag: release, waits=(1,), sleep=lambda s: None)("v1.4.1"), release)
+
+
+    def test_a_file_link_is_asked_of_raw_github(self):
+        self.assertEqual(raw_url(f"{BASE}/blob/v1.4.11/tools/README.md"),
+                         "https://raw.githubusercontent.com/0x94t3z/fieldatlas/v1.4.11/tools/README.md")
+        self.assertEqual(raw_url(f"{BASE}/releases/tag/v1.4.11"), f"{BASE}/releases/tag/v1.4.11")
 
 
 if __name__ == "__main__":

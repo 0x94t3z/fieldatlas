@@ -4,7 +4,8 @@
 //  - a download must be answered with the file or a redirect to it, which GitHub gives only for an uploaded asset
 //    of a published release (redirects are not followed, so nothing is downloaded);
 //  - a release page needs a published release in the GitHub API, unless a download of that tag proved it;
-//  - a file at a tag must exist.
+//  - a file at a tag must exist, asked of raw.githubusercontent.com, which serves the same file (github.com often answers
+//    page requests from build machines with 503).
 // The same rules, for the docs, are tools/maintenance/check_release_links.py at the repository root.
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -93,7 +94,13 @@ async function httpHeadOnce(url) {
   return response.status;
 }
 
-const httpHead = retrying(httpHeadOnce);
+/** The raw.githubusercontent.com address of a `blob/TAG/path` link; any other link unchanged. */
+export function rawUrl(url) {
+  const m = url.match(new RegExp(`^https://github\\.com/([^/]+/[^/]+)/blob/(${TAG})/(.+)$`));
+  return m ? `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}` : url;
+}
+
+const httpHead = retrying((url) => httpHeadOnce(rawUrl(url)));
 
 async function apiReleaseOnce(tag) {
   const headers = { accept: 'application/vnd.github+json', 'user-agent': 'fieldatlas-release-links' };
