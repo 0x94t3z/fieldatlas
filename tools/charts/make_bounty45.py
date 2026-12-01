@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the two reader-bounty (poidh #45) figures from docs/fieldtest/reader/bounty-45-results.json.
 
-    python3 tools/charts/make_bounty45.py --out /absolute/path [--scale 2]
+    python3 tools/charts/make_bounty45.py --out /absolute/path [--scale 2] [--gif]
 
 Uses the chart kit's palette, type and renderer, so the figures match the README images.
 """
@@ -19,7 +19,17 @@ RESULTS = kit.REPO / "docs" / "fieldtest" / "reader" / "bounty-45-results.json"
 SOURCE = "Poidh bounty #45, judged 1 December 2026. Every score: docs/fieldtest/reader/bounty-45-results.md"
 
 
-def judging(data):
+def reveal(t):
+    """Eased 0..1 progress of a mark that starts at `start` seconds and takes `length`; always 1 for the still figure."""
+    def shown(start, length):
+        if t is None:
+            return 1.0
+        k = min(max((t - start) / length, 0.0), 1.0)
+        return 1 - (1 - k) ** 3
+    return shown
+
+
+def judging(data, t=None, fade=1.0):
     claims = data["claims"]
     with_model = [c for c in claims if "sealedCorrectPct" in c]
     newer = [c for c in with_model if c["runtime"] == "b12900"]
@@ -37,18 +47,24 @@ def judging(data):
                        "Each step follows the bounty post. A claim moves right only if it passes the step before.")
     gap = 26
     w = (X1 - X0 - gap * (len(stages) - 1)) / len(stages)
+    # t (seconds) draws one frame of the animated version: the cards stay in place and fill in one step at a time.
+    shown = reveal(t)
     top, h = 300, 330
     for i, (count, label, detail) in enumerate(stages):
         x = X0 + i * (w + gap)
         last = i == len(stages) - 1
-        stroke = AMBER if last else RULE
-        body += f'<rect x="{x:.1f}" y="{top}" width="{w:.1f}" height="{h}" rx="6" fill="{RAISED}" stroke="{stroke}" stroke-width="{2 if last else 1.5}"/>'
+        on = fade * shown(0.3 + 0.5 * i, 0.4)
+        body += f'<rect x="{x:.1f}" y="{top}" width="{w:.1f}" height="{h}" rx="6" fill="{RAISED}" stroke="{RULE}" stroke-width="1.5"/>'
+        body += f'<g opacity="{on:.3f}">'
+        if last:
+            body += f'<rect x="{x:.1f}" y="{top}" width="{w:.1f}" height="{h}" rx="6" fill="none" stroke="{AMBER}" stroke-width="2"/>'
         body += text(x + 18, top + 52, f"{i + 1:02d}", 16, AMBER if last else SAGE_3, 700, track=1)
         body += kit.statement(x + 16, top + 128, (count, ""), 64 if len(count) < 3 else 56)
         body += text(x + 18, top + 168, label, 20, AMBER if last else INK, 700)
         body += kit.lines(x + 18, top + 206, kit.wrap(detail, w - 36, 16), 16, 22, fill=DIM)
         if not last:
             body += kit.arrow(x + w + 3, top + h / 2, x + w + gap - 3, top + h / 2, SAGE_2)
+        body += "</g>"
     body += text(X0, top + h + 64, "The strict score is the gate; the blind read ranks; speed breaks a tie between models of close quality.", 19, DIM)
     return kit.frame(body, "How poidh bounty 45 was judged", SOURCE)
 
@@ -70,12 +86,7 @@ def results(data, t=None, fade=1.0, title=None):
     rows.append(("Our 4B today", "Qwen3.5 4B, stock", stock["Qwen3.5 4B"]["sealedCorrectPct"], None, False))
     # t (seconds) draws one frame of the animated version: bars grow in row by row, then the tie bracket appears.
     # None draws the finished figure. fade dims every animated mark, so a loop can end without a jump.
-    def shown(start, length):
-        if t is None:
-            return 1.0
-        k = min(max((t - start) / length, 0.0), 1.0)
-        return 1 - (1 - k) ** 3
-
+    shown = reveal(t)
     body = kit.heading(title or ("The top four tie, read blind.", " 401 meets every rule."),
                        "Mean score 0 to 10 from blind graders on the 68 sealed questions. Right: the strict score, which is only the gate.")
     top, step, bar_h = 262, 32, 19
@@ -128,14 +139,55 @@ def results(data, t=None, fade=1.0, title=None):
     return kit.frame(body, "Blind-read scores for poidh bounty 45", SOURCE)
 
 
+FPS = 20
+# Seconds for each figure to fill in; then it holds, fades its marks, and loops without a jump.
+GROW = {"bounty45-judging": 3.8, "bounty45-results": 2.8}
+HOLD, FADE, REST = 6.0, 0.5, 0.3
+
+
+def animate(name, draw, out, scale):
+    """Write out/name.gif: render only the distinct frames, then repeat the grown frame for the hold."""
+    import shutil
+    import subprocess
+    import tempfile
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        grow = GROW[name]
+        plan = [(k / FPS, 1.0) for k in range(int(grow * FPS) + 1)]
+        plan += [(grow, 1 - (k + 1) / (FADE * FPS)) for k in range(int(FADE * FPS))]
+        pairs = []
+        for n, (t, fade) in enumerate(plan):
+            svg = tmp / f"u{n:03d}.svg"
+            svg.write_text(draw(t, max(fade, 0.0)))
+            pairs.append((svg, tmp / f"u{n:03d}.png"))
+        if not kit.render_chrome(pairs, scale):
+            sys.exit("Playwright with Chrome is needed to render these figures")
+        grown = int(grow * FPS) + 1
+        order = (list(range(grown)) + [grown - 1] * int(HOLD * FPS) + list(range(grown, len(plan)))
+                 + [len(plan) - 1] * int(REST * FPS))
+        for i, n in enumerate(order):
+            shutil.copyfile(tmp / f"u{n:03d}.png", tmp / f"f{i:04d}.png")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", str(tmp / "f%04d.png"), "-vf",
+                        "split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
+                        "-loop", "0", str(out / f"{name}.gif")], check=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return out / f"{name}.gif"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True, help="absolute output directory")
     ap.add_argument("--scale", type=float, default=2.0)
+    ap.add_argument("--gif", action="store_true", help="write looping animated GIFs instead of still PNGs (needs ffmpeg)")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     data = json.loads(RESULTS.read_text())
+    if args.gif:
+        print(animate("bounty45-judging", lambda t, f: judging(data, t, f), out, args.scale))
+        print(animate("bounty45-results", lambda t, f: results(data, t, f), out, args.scale))
+        return
     pairs = []
     for name, svg in (("bounty45-judging", judging(data)), ("bounty45-results", results(data))):
         path = out / f"{name}.svg"

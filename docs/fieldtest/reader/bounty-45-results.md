@@ -4,7 +4,7 @@ The bounty asked for a small model that reads the passages Field Atlas finds, an
 plainly when they do not answer. Thirteen claims were posted before the 2 December 2026 deadline. This page shows how
 each one was judged, every score, and why claim 401 was chosen.
 
-![How the claims were judged](../../images/bounty45-judging.png)
+![How the claims were judged](../../images/bounty45-judging.gif)
 
 ## Result
 
@@ -15,7 +15,7 @@ It met every requirement in the bounty post without a judgement call, had the hi
 the blind read placed at the top (86.8% on the sealed set), was tied for the best blind-read quality, and, as a 2B
 model, is faster than the 4B models it tied with. On the same test, the stock models Field Atlas ships score 36.8% (Qwen3.5 2B) and 57.4% (Qwen3.5 4B).
 
-![Blind-read scores, with the strict score as the gate](../../images/bounty45-results.png)
+![Blind-read scores, with the strict score as the gate](../../images/bounty45-results.gif)
 
 ## How each claim was judged
 
