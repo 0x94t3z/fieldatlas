@@ -26,7 +26,7 @@ function enableCopy(copyButton, address, shortAddress, copyStatus) {
   });
 }
 
-for (const [button, input, status] of [['#copy-address', '#token-address', '#copy-status'], ['#copy-second-address', '#second-token-address', '#second-copy-status']]) {
+for (const [button, input, status] of [['#copy-address', '#token-address', '#copy-status']]) {
   const address = document.querySelector(input);
   enableCopy(document.querySelector(button), address, address?.parentElement.querySelector('.token-short'), document.querySelector(status));
 }

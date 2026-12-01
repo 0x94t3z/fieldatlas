@@ -105,10 +105,8 @@ token to pay contributors.
 26 September 2027. 500 million ATLAS from the dev's holdings is set aside for contributors, in a separate pool. The rest
 belongs to the dev, who may use it as they choose, including to fund more work on Field Atlas.
 
-**A second token.** On 3 November 2026 the maintainer launched a different token, also called ATLAS, on Robinhood Chain
-through Pons (contract `0xe7eeD5f62d4813073Ff38784dc775e723dfc165c`). It is not the Base ATLAS and is never used for
-rewards. Its 2% creator fee goes to the maintainer's wallet: half buys and burns the token, half pays for work on
-Field Atlas. The launch was paid for by selling Base ATLAS.
+**Base only.** Field Atlas uses ATLAS on Base and no other chain. On 3 November 2026 the maintainer launched an
+unrelated token, also named ATLAS, on Robinhood Chain. It is not the Field Atlas token and is never used for rewards.
 
 The maintainer's wallets are:
 
@@ -116,8 +114,7 @@ The maintainer's wallets are:
 - `0x72d14fb194624b835a91b914e8dbc2abac250a6a`: Bankr wallet, which receives the Base creator fees
 - `0xA06e309E264C9D3b77CE6CD91AC992ba1D719756`: second wallet
 
-Their holdings and trades in both tokens are public on [Basescan](https://basescan.org) and the
-[Robinhood Chain explorer](https://robinhoodchain.blockscout.com).
+Their holdings and trades are public on [Basescan](https://basescan.org).
 
 ### The pool
 
