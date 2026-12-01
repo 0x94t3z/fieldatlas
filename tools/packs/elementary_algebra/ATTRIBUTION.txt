@@ -1,0 +1,27 @@
+Mathematics: Elementary Algebra collection for Field Atlas (`openstax-elementary-algebra`).
+
+This collection is built from the book:
+
+Elementary Algebra 2e
+Senior Contributing Authors: Lynn Marecek and MaryAnne Anthony-Smith
+Contributing Author: Andrea Honeycutt Mathis
+OpenStax, Rice University
+https://openstax.org/details/books/elementary-algebra-2e
+
+The text is OpenStax's own, kept whole, one passage per numbered book
+section, each followed by its glossary. Changes made: formulas are carried
+as LaTeX converted from the book's MathML, tables are written one row to a
+line, the circled letters that label the parts of a question are written
+"(a)", "(b)", and images are left out (their captions and descriptions are
+kept).
+The preface, the chapter introductions and the appendices are not included.
+No OpenStax logo is used, and OpenStax does not endorse Field Atlas.
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0).
+
+Source revision: openstax/osbooks-prealgebra-bundle at commit
+7fcdabf0364f3b308c0190557dfc961b579b374c (19 February 2026), the last
+revision on main before OpenStax moved Elementary Algebra 2e to CC BY-NC-SA on
+12 March 2026. A CC licence cannot be taken back, so the text published
+before that change stays CC BY 4.0. Only the pinned revision is used,
+not later revisions.
