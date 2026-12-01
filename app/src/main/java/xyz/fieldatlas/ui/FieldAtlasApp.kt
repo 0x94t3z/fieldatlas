@@ -181,6 +181,8 @@ fun FieldAtlasApp(
     fun askAnew(question: String) {
         if (researchState.attachments.isNotEmpty()) pendingQuestion = question else startQuestion(question)
     }
+    // Composed outside the page's theme block, so it takes the theme itself.
+    FieldAtlasTheme { xyz.fieldatlas.ui.more.AppUpdatePrompt(onOpenMore = { navigation.select(PrimaryDestination.More) }) }
     pendingQuestion?.let { question ->
         xyz.fieldatlas.ui.theme.FieldAtlasDeleteDialog(
             title = "Start a new question?",

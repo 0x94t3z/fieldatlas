@@ -61,6 +61,7 @@ internal fun DeviceInfoSheet(proof: ProofModel, packs: List<xyz.fieldatlas.asset
                 MoreNote("Open-source research on this phone. No account.")
             }
         }
+        AppUpdateCheck()
         space?.let { (total, free) -> StorageSummary(appBytes ?: packs.sumOf { it.installedBytes }, packs.sumOf { it.installedBytes }, free, total, measured = appBytes != null) }
         val (phone, _) = phoneFacts(proof.device)
         if (phone.isNotEmpty()) FactGroup("Phone", phone)

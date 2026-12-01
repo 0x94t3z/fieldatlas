@@ -171,18 +171,44 @@ class AppUpdateTest {
         assertThrows(IllegalArgumentException::class.java) { download.start(release(33)) }
     }
 
-    @Test fun theMoreRowSaysWhatIsKnown() {
-        val catalog = CatalogState(listOf(pack))
-        fun row(c: CatalogState, r: AppRelease?, state: AppUpdateState = AppUpdateState.Idle) =
-            xyz.fieldatlas.ui.more.appUpdateRowText("1.4.11", c, r, state).let { it.title + " | " + it.detail }
-        assertEquals("App updates | Version 1.4.11. Tap to check when you're online.", row(catalog, null))
-        assertEquals("App updates | Checking…", row(catalog.copy(refreshing = true), null))
-        assertEquals("App updates | Couldn't check. Try again when you're online.", row(catalog.copy(error = "x"), null))
-        assertEquals("App updates | 1.4.11 is the latest version.", row(catalog.copy(lastCheckedMillis = 1), null))
+    @Test fun theCardAndTheCheckSayWhatIsKnown() {
         val big = release(bytes = 104_000_000)
-        assertEquals("Update to 1.4.12 | You have 1.4.11. 104 MB download.", row(catalog, big))
-        assertEquals("Update to 1.4.12 | Downloading… 52 MB of 104 MB", row(catalog, big, AppUpdateState.Downloading(big, 52_000_000)))
-        assertEquals("Update to 1.4.12 | Downloaded. Ready to install.", row(catalog, big, AppUpdateState.Ready(big, File("x"))))
+        fun card(state: AppUpdateState, saved: Long = 0) =
+            xyz.fieldatlas.ui.more.appUpdateCardText(big, state, saved).let { it.detail + " | " + it.action }
+        assertEquals("104 MB · your things stay | Update", card(AppUpdateState.Idle))
+        assertEquals("42 MB of 104 MB saved | Resume", card(AppUpdateState.Idle, 42_000_000))
+        assertEquals("52 MB of 104 MB | Pause", card(AppUpdateState.Downloading(big, 52_000_000)))
+        assertEquals("Downloaded and checked | Install", card(AppUpdateState.Ready(big, File("x"))))
+        assertEquals("Stopped | Try again", card(AppUpdateState.Failed(big, "Stopped")))
+        val catalog = CatalogState(listOf(pack))
+        fun check(c: CatalogState, r: AppRelease?) = xyz.fieldatlas.ui.more.appUpdateCheckText("1.4.11", c, r)
+        assertEquals("Checks only when you tap, over the internet.", check(catalog, null))
+        assertEquals("Checking…", check(catalog.copy(refreshing = true), null))
+        assertEquals("Couldn't check. Try again when you're online.", check(catalog.copy(error = "x"), null))
+        assertEquals("1.4.11 is the latest version.", check(catalog.copy(lastCheckedMillis = 1), null))
+        assertEquals("1.4.12 is out. Update it from More.", check(catalog.copy(lastCheckedMillis = 1), big))
+    }
+
+    @Test fun thePopUpShowsOncePerVersionAndOnlyAfterACheck() {
+        var saved = 0
+        val updates = xyz.fieldatlas.ui.more.AppUpdates(kotlinx.coroutines.flow.MutableStateFlow(CatalogState(listOf(pack))),
+            AppUpdateDownload(File(temp.root, "u"), 32, CoroutineScope(SupervisorJob())), "1.4.11", 32, true,
+            CoroutineScope(SupervisorJob()), {}, { _ -> AppUpdateInstall.Step.Opened }, 0, { saved = it })
+        val known = CatalogState(listOf(pack), app = release(33))
+        // Known from the saved catalog at start, but no check yet this session: no pop-up.
+        assertNull(updates.shouldPrompt(known, updates.promptedVersion.value))
+        val checked = known.copy(lastCheckedMillis = 1)
+        assertEquals(release(33), updates.shouldPrompt(checked, updates.promptedVersion.value))
+        updates.markPrompted(release(33))
+        assertEquals(33, saved)
+        assertNull(updates.shouldPrompt(checked, updates.promptedVersion.value))
+        // A newer version asks again; an installed one never does.
+        assertEquals(release(34), updates.shouldPrompt(checked.copy(app = release(34)), updates.promptedVersion.value))
+        assertNull(updates.shouldPrompt(checked.copy(app = release(32)), 0))
+        val debug = xyz.fieldatlas.ui.more.AppUpdates(kotlinx.coroutines.flow.MutableStateFlow(checked),
+            AppUpdateDownload(File(temp.root, "d"), 32, CoroutineScope(SupervisorJob())), "1.4.11", 32, false,
+            CoroutineScope(SupervisorJob()), {}, { _ -> AppUpdateInstall.Step.Opened })
+        assertNull(debug.shouldPrompt(checked, 0))
     }
 
     private class Ranged(private val bytes: ByteArray, private val from: Long) :

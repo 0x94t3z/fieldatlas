@@ -52,8 +52,11 @@ fun MoreScreen(
     val phoneVoice = readAloud?.phoneVoice?.collectAsState()?.value
     val updates = LocalAppUpdates.current
     val updateCatalog = updates?.catalog?.collectAsState()?.value
-    val updateState = updates?.download?.state?.collectAsState()?.value
     val updateRelease = updates?.offered(updateCatalog?.app)
+    // A check from App & device that finds an update closes that sheet, so the pop-up and the card are in view.
+    LaunchedEffect(updateRelease?.versionCode, updateCatalog?.lastCheckedMillis) {
+        if (updateRelease != null && updateCatalog?.lastCheckedMillis != null && sheet == "device") sheet = null
+    }
     val busy = inferenceState == InferenceState.Loading || inferenceState == InferenceState.Generating
     val loaded = inferenceState == InferenceState.Ready || inferenceState == InferenceState.Generating
     val status = when (inferenceState) {
@@ -64,6 +67,7 @@ fun MoreScreen(
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp),
         contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item { FieldAtlasPageHeader("More", "Settings and app details.") }
+        if (updates != null && updateRelease != null) item { AppUpdateCard(updates, updateRelease) }
         item {
             // Settings rows, always visible: the model (opens Library) and the one setting it has.
             MoreGroup("Answer model") {
@@ -95,12 +99,6 @@ fun MoreScreen(
                 SettingRow(FieldAtlasIcons.Offline, "Offline readiness", "Model, collections and voice.", onClick = { sheet = "readiness" })
                 MoreDivider()
                 SettingRow(FieldAtlasIcons.Info, "App & device", "Version, phone and storage.", onClick = { sheet = "device" })
-                if (updates != null && updateCatalog != null && updateState != null) {
-                    MoreDivider()
-                    val text = appUpdateRowText(updates.installedVersionName, updateCatalog, updateRelease, updateState)
-                    SettingRow(FieldAtlasIcons.Download, text.title, text.detail, chevron = updateRelease != null,
-                        onClick = { if (updateRelease != null) sheet = "update" else if (!updateCatalog.refreshing) updates.check() })
-                }
             }
         }
         item {
@@ -122,7 +120,6 @@ fun MoreScreen(
     }
     when (sheet) {
         "licences" -> LicenceSheet { sheet = null }
-        "update" -> if (updates != null && updateRelease != null) AppUpdateSheet(updates, updateRelease) { sheet = null }
         "reading" -> readAloud?.let { xyz.fieldatlas.ui.research.ReadingAloudSheet(it) { sheet = null } }
         "device" -> DeviceInfoSheet(proof, packs, onTechnical = { sheet = "technical" }, onDismiss = { sheet = null })
         "technical" -> TechnicalDetailsSheet(proof, onBack = { sheet = "device" }, onDismiss = { sheet = null })

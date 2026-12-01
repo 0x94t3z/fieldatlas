@@ -126,9 +126,11 @@ class AppContainer(context: Context) {
         scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main),
         refresh = ::refreshKnowledgeCatalog,
         install = ::installAppUpdate,
+        promptedVersion = appContext.getSharedPreferences("app-update", Context.MODE_PRIVATE).getInt(PROMPTED_VERSION, 0),
+        savePrompted = { appContext.getSharedPreferences("app-update", Context.MODE_PRIVATE).edit().putInt(PROMPTED_VERSION, it).apply() },
     )
 
-    private suspend fun installAppUpdate(): xyz.fieldatlas.assets.AppUpdateInstall.Step {
+    private suspend fun installAppUpdate(screen: Context): xyz.fieldatlas.assets.AppUpdateInstall.Step {
         val ready = appUpdateDownload.state.value as? xyz.fieldatlas.assets.AppUpdateState.Ready
             ?: return xyz.fieldatlas.assets.AppUpdateInstall.Step.Refused("Download the update first.")
         // Reading the APK's signature hashes the whole file: off the main thread.
@@ -139,7 +141,7 @@ class AppContainer(context: Context) {
             appUpdateDownload.discard(ready.release, problem)
             return xyz.fieldatlas.assets.AppUpdateInstall.Step.Refused(problem)
         }
-        return xyz.fieldatlas.assets.AppUpdateInstall.install(appContext, ready.file)
+        return xyz.fieldatlas.assets.AppUpdateInstall.install(screen, ready.file)
     }
     private val knowledgePackDownload = KnowledgePackDownload(appContext.filesDir, registry, importer, storageFootprint)
     val backgroundDownloads: BackgroundAssetDownloads by lazy { BackgroundAssetDownloads(appContext, this) }
@@ -723,6 +725,7 @@ class AppContainer(context: Context) {
     private companion object {
         /** The published app's id; a debug build has another and no listed APK can update it. */
         const val RELEASE_PACKAGE = "xyz.fieldatlas"
+        const val PROMPTED_VERSION = "prompted-version"
         fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }

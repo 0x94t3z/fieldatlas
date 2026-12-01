@@ -45,12 +45,17 @@ object AppUpdateInstall {
         return null
     }
 
+    /**
+     * [context] should be the visible Activity: the installer then opens in the app's own task. Started as a new task
+     * instead, Android can bring back an earlier installer's finished "App installed" screen in place of a new install.
+     */
     fun install(context: Context, file: File): Step {
+        val ownTask = if (context is android.app.Activity) 0 else Intent.FLAG_ACTIVITY_NEW_TASK
         val manager = context.packageManager
         if (!manager.canRequestPackageInstalls()) {
             return try {
                 context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    .addFlags(ownTask))
                 Step.NeedsPermission
             } catch (_: ActivityNotFoundException) {
                 Step.Refused("This phone doesn't let apps install updates. Install the APK from the website instead.")
@@ -59,7 +64,7 @@ object AppUpdateInstall {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.research-files", file)
         return try {
             context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_TYPE)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or ownTask))
             Step.Opened
         } catch (_: ActivityNotFoundException) {
             Step.Refused("This phone has no installer for the update. Install the APK from the website instead.")
