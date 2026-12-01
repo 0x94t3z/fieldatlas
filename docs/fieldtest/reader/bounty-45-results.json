@@ -1,0 +1,244 @@
+{
+ "bounty": "https://poidh.xyz/mainnet/bounty/45",
+ "sealedSetSha256": "cf12c16d5bc6ae248130721a77788e524c1d5a36d4d7a5b07285196232da2dce",
+ "runtime": {
+  "app": "llama.cpp 60081bb (the version Field Atlas ships)",
+  "newer": "llama.cpp b12900 (441d045), for files the app's version cannot load"
+ },
+ "settings": "llama-server -c 8192 -ngl 99 --jinja; tools/evaluation/reader_bench.py run (temperature 0, thinking off); Apple M-series Mac",
+ "claims": [
+  {
+   "claim": 401,
+   "model": "lufiaq/fieldatlas-reader-qwen3.5-2b-gguf",
+   "base": "Qwen3.5-2B",
+   "runtime": "60081bb",
+   "sealedCorrectPct": 86.8,
+   "devCorrectPct": 71.7,
+   "keyFactsPct": 93.0,
+   "gapsAdmittedPct": 95.2,
+   "falseRefusalPct": 15.8,
+   "medianWords": 48.0,
+   "medianSecondsMac": 1.5,
+   "beatsStock2B": true,
+   "blind": {
+    "A": 8.14,
+    "B": 8.15,
+    "C": 8.24
+   }
+  },
+  {
+   "claim": 403,
+   "model": "Usman076/field-atlas-reader-qwen3-1.7b-q4km",
+   "base": "Qwen3-1.7B",
+   "runtime": "60081bb",
+   "sealedCorrectPct": 45.6,
+   "devCorrectPct": 40.0,
+   "keyFactsPct": 38.4,
+   "gapsAdmittedPct": 81.0,
+   "falseRefusalPct": 55.3,
+   "medianWords": 5.0,
+   "medianSecondsMac": 0.7,
+   "beatsStock2B": true,
+   "blind": {
+    "C": 5.58
+   }
+  },
+  {
+   "claim": 408,
+   "model": "SAFWAAN/fieldatlas-reader-qwen3.5-2b",
+   "base": "Qwen3.5-2B",
+   "runtime": "60081bb",
+   "sealedCorrectPct": 88.2,
+   "devCorrectPct": 86.7,
+   "keyFactsPct": 96.5,
+   "gapsAdmittedPct": 76.2,
+   "falseRefusalPct": 0.0,
+   "medianWords": 69.5,
+   "medianSecondsMac": 1.9,
+   "beatsStock2B": true,
+   "blind": {
+    "A": 7.18
+   }
+  },
+  {
+   "claim": 410,
+   "replacedBy": 420,
+   "model": "matrixneoaiagent/fieldatlas-reader (first file)",
+   "base": "Qwen3.5-2B",
+   "runtime": "b12900",
+   "sealedCorrectPct": 55.9,
+   "devCorrectPct": 45.0,
+   "keyFactsPct": 34.9,
+   "gapsAdmittedPct": 90.5,
+   "falseRefusalPct": 42.1,
+   "medianWords": 5.0,
+   "medianSecondsMac": 1.4,
+   "beatsStock2B": true,
+   "blind": {
+    "B": 5.8
+   }
+  },
+  {
+   "claim": 415,
+   "model": "gitee.com/xydhw/fieldatlas-reader (base + LoRA)",
+   "base": "Qwen3.5-2B",
+   "runtime": "b12900",
+   "sealedCorrectPct": 70.6,
+   "devCorrectPct": 61.7,
+   "keyFactsPct": 79.1,
+   "gapsAdmittedPct": 61.9,
+   "falseRefusalPct": 0.0,
+   "medianWords": 56.0,
+   "medianSecondsMac": 3.5,
+   "beatsStock2B": true,
+   "blind": {
+    "B": 6.68
+   }
+  },
+  {
+   "claim": 417,
+   "model": "savysavy21/fieldatlas-reader",
+   "base": "Qwen3.5-2B",
+   "runtime": "b12900",
+   "sealedCorrectPct": 36.8,
+   "devCorrectPct": 48.3,
+   "keyFactsPct": 55.8,
+   "gapsAdmittedPct": 52.4,
+   "falseRefusalPct": 52.6,
+   "medianWords": 24.5,
+   "medianSecondsMac": 2.1,
+   "beatsStock2B": false,
+   "blind": {}
+  },
+  {
+   "claim": 418,
+   "model": null,
+   "base": null,
+   "note": "no model file submitted"
+  },
+  {
+   "claim": 419,
+   "model": "narias/fieldatlas-reader-soupk330b5",
+   "base": "Qwen3.5-4B",
+   "runtime": "b12900",
+   "sealedCorrectPct": 83.8,
+   "devCorrectPct": 78.3,
+   "keyFactsPct": 91.9,
+   "gapsAdmittedPct": 81.0,
+   "falseRefusalPct": 5.3,
+   "medianWords": 47.0,
+   "medianSecondsMac": 5.5,
+   "beatsStock2B": true,
+   "blind": {
+    "B": 8.16
+   }
+  },
+  {
+   "claim": 420,
+   "model": "matrixneoaiagent/fieldatlas-reader (train3 file)",
+   "base": "Qwen3.5-2B",
+   "runtime": "60081bb",
+   "sealedCorrectPct": 85.3,
+   "devCorrectPct": 76.7,
+   "keyFactsPct": 84.9,
+   "gapsAdmittedPct": 95.2,
+   "falseRefusalPct": 2.6,
+   "medianWords": 26.5,
+   "medianSecondsMac": 1.1,
+   "beatsStock2B": true,
+   "blind": {
+    "A": 8.23,
+    "B": 8.34
+   }
+  },
+  {
+   "claim": 421,
+   "model": "VittorioNevashedelo/fieldatlas-reader-qwen3-4b",
+   "base": "Qwen3-4B-Instruct-2507",
+   "runtime": "60081bb",
+   "sealedCorrectPct": 85.3,
+   "devCorrectPct": 83.3,
+   "keyFactsPct": 89.5,
+   "gapsAdmittedPct": 95.2,
+   "falseRefusalPct": 5.3,
+   "medianWords": 28.0,
+   "medianSecondsMac": 2.2,
+   "beatsStock2B": true,
+   "blind": {
+    "A": 8.46,
+    "B": 8.62
+   }
+  },
+  {
+   "claim": 422,
+   "replacedBy": 423,
+   "model": "Ash-Eriga/fieldatlas-minicpm5-2b-gguf (v1)",
+   "base": "MiniCPM5-2B",
+   "runtime": "60081bb",
+   "sealedCorrectPct": 86.8,
+   "devCorrectPct": 86.7,
+   "keyFactsPct": 96.5,
+   "gapsAdmittedPct": 76.2,
+   "falseRefusalPct": 0.0,
+   "medianWords": 119.0,
+   "medianSecondsMac": 2.9,
+   "beatsStock2B": true,
+   "blind": {
+    "A": 7.32
+   }
+  },
+  {
+   "claim": 423,
+   "model": "Ash-Eriga/fieldatlas-minicpm5-2b-gguf (v2)",
+   "base": "MiniCPM5-2B",
+   "runtime": "60081bb",
+   "sealedCorrectPct": 85.3,
+   "devCorrectPct": 88.3,
+   "keyFactsPct": 94.2,
+   "gapsAdmittedPct": 76.2,
+   "falseRefusalPct": 0.0,
+   "medianWords": 115.0,
+   "medianSecondsMac": 2.8,
+   "beatsStock2B": true,
+   "blind": {
+    "A": 7.18
+   }
+  },
+  {
+   "claim": 425,
+   "model": "ukhy89/field-atlas-reader-qwen3.5-2b",
+   "base": "Qwen3.5-2B",
+   "runtime": "b12900",
+   "sealedCorrectPct": 64.7,
+   "devCorrectPct": 68.3,
+   "keyFactsPct": 81.4,
+   "gapsAdmittedPct": 52.4,
+   "falseRefusalPct": 0.0,
+   "medianWords": 102.0,
+   "medianSecondsMac": 5.4,
+   "beatsStock2B": true,
+   "blind": {
+    "B": 5.18
+   }
+  }
+ ],
+ "reference": [
+  {
+   "model": "Qwen3.5 2B (stock, the app's default)",
+   "sealedCorrectPct": 36.8,
+   "devCorrectPct": 36.7,
+   "medianSecondsMac": 1.8,
+   "blind": {
+    "A": 5.1,
+    "B": 5.14,
+    "C": 5.45
+   }
+  },
+  {
+   "model": "Qwen3.5 4B (stock, the app on 12 GB phones)",
+   "sealedCorrectPct": 57.4,
+   "devCorrectPct": 66.7,
+   "medianSecondsMac": 5.4
+  }
+ ]
+}

@@ -6,6 +6,9 @@ answer it? This set measures that for the passages Field Atlas actually finds on
 `dev.jsonl` is public, for development. A sealed test set built the same way is kept private and is used only for
 judging; its file hash is published with the results.
 
+The first bounty judged on this set, poidh #45, is written up in [bounty-45-results.md](bounty-45-results.md): every
+claim, every score, and how the winner was chosen.
+
 ## How it was built
 
 1. **Questions.** 60 questions from earlier Field Atlas field tests in this folder, mixed across facts,
