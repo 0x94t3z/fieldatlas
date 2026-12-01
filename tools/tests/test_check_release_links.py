@@ -2,7 +2,7 @@
 
 import unittest
 
-from tools.maintenance.check_release_links import links, problems
+from tools.maintenance.check_release_links import links, problems, retrying
 
 BASE = "https://github.com/0x94t3z/fieldatlas"
 
@@ -74,6 +74,34 @@ class ReleaseLinkTests(unittest.TestCase):
         found = problems({"README.md": f"{BASE}/releases/tag/v1.4.1\n{BASE}/blob/v1.4.1/MODELS.md\n"}, gh.head, gh.release)
         self.assertEqual(len(found), 2)
         self.assertTrue(all("could not be checked" in line for line in found))
+
+
+
+class RetryTest(unittest.TestCase):
+    def test_a_temporary_server_error_is_asked_again(self):
+        answers, waits = [503, 502, 200], []
+        ask = retrying(lambda url: answers.pop(0), waits=(2, 5, 10), sleep=waits.append)
+        self.assertEqual(ask("x"), 200)
+        self.assertEqual(waits, [2, 5])
+
+    def test_a_missing_file_is_not_asked_again(self):
+        calls = []
+        ask = retrying(lambda url: calls.append(url) or 404, waits=(2, 5), sleep=lambda s: None)
+        self.assertEqual(ask("x"), 404)
+        self.assertEqual(len(calls), 1)
+
+    def test_an_outage_that_lasts_still_fails(self):
+        ask = retrying(lambda url: 503, waits=(1, 1), sleep=lambda s: None)
+        self.assertEqual(ask("x"), 503)
+
+        def offline(url):
+            raise OSError("no network")
+        with self.assertRaises(OSError):
+            retrying(offline, waits=(1,), sleep=lambda s: None)("x")
+
+    def test_a_release_answer_is_returned_as_is(self):
+        release = {"draft": False}
+        self.assertIs(retrying(lambda tag: release, waits=(1,), sleep=lambda s: None)("v1.4.1"), release)
 
 
 if __name__ == "__main__":

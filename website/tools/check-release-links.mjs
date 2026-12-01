@@ -67,13 +67,35 @@ export async function problems(files, head, release, repo = REPO) {
   return out;
 }
 
-async function httpHead(url) {
+// GitHub answers these now and then for a page that exists; a few seconds later it serves it.
+const TRANSIENT = new Set([429, 500, 502, 503, 504]);
+
+/** Ask again after a pause on a temporary server error or a dropped connection, so a brief GitHub outage does not read
+ *  as a missing file. After the last wait the answer, or the error, stands. */
+export function retrying(ask, waits = [2000, 5000, 10000], sleep = (ms) => new Promise((done) => setTimeout(done, ms))) {
+  return async (...args) => {
+    for (let i = 0; ; i += 1) {
+      const last = i >= waits.length;
+      try {
+        const answer = await ask(...args);
+        if (last || !(typeof answer === 'number' && TRANSIENT.has(answer))) return answer;
+      } catch (error) {
+        if (last) throw error;
+      }
+      await sleep(waits[i]);
+    }
+  };
+}
+
+async function httpHeadOnce(url) {
   const response = await fetch(url, { method: 'HEAD', redirect: 'manual', headers: { 'user-agent': 'fieldatlas-release-links' },
     signal: AbortSignal.timeout(30_000) });
   return response.status;
 }
 
-async function apiRelease(tag) {
+const httpHead = retrying(httpHeadOnce);
+
+async function apiReleaseOnce(tag) {
   const headers = { accept: 'application/vnd.github+json', 'user-agent': 'fieldatlas-release-links' };
   if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const response = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${tag}`, { headers, signal: AbortSignal.timeout(30_000) });
@@ -81,6 +103,8 @@ async function apiRelease(tag) {
   if (!response.ok) throw new Error(`GitHub API answered ${response.status}`);
   return response.json();
 }
+
+const apiRelease = retrying(apiReleaseOnce);
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const page = new URL('../index.html', import.meta.url);

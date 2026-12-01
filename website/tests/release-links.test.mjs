@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { links, problems } from '../tools/check-release-links.mjs';
+import { links, problems, retrying } from '../tools/check-release-links.mjs';
 
 const BASE = 'https://github.com/0x94t3z/fieldatlas';
 // Published v1.4.1 with fieldatlas.apk; v1.1.9 a tag without a release; v1.5.0 a draft.
@@ -35,4 +35,17 @@ test('without GitHub the check fails rather than passes', async () => {
   const found = await problems({ 'index.html': `${BASE}/releases/tag/v1.4.1` }, offline, offline);
   assert.equal(found.length, 1);
   assert.match(found[0], /could not be checked/);
+});
+
+test('a temporary server error is asked again; a missing file or a lasting outage is not hidden', async () => {
+  const answers = [503, 502, 200];
+  const waits = [];
+  const sleep = async (ms) => { waits.push(ms); };
+  assert.equal(await retrying(async () => answers.shift(), [2, 5, 10], sleep)('x'), 200);
+  assert.deepEqual(waits, [2, 5]);
+  let calls = 0;
+  assert.equal(await retrying(async () => { calls += 1; return 404; }, [1, 1], sleep)('x'), 404);
+  assert.equal(calls, 1);
+  assert.equal(await retrying(async () => 503, [1, 1], sleep)('x'), 503);
+  await assert.rejects(retrying(async () => { throw new Error('no network'); }, [1], sleep)('x'), /no network/);
 });

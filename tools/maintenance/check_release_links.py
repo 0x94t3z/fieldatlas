@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -111,7 +112,29 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def http_head(url: str) -> int:
+# GitHub answers these now and then for a page that exists; a few seconds later it serves it.
+TRANSIENT = {429, 500, 502, 503, 504}
+WAITS = (2, 5, 10)
+
+
+def retrying(ask: Callable, waits: tuple[float, ...] = WAITS, sleep: Callable[[float], None] = time.sleep) -> Callable:
+    """Ask again after a pause when the answer is a temporary server error or the network drops, so a brief GitHub
+    outage does not read as a missing file. After the last wait the answer, or the error, stands."""
+    def call(*args):
+        for wait in (*waits, None):
+            try:
+                answer = ask(*args)
+            except OSError:
+                if wait is None:
+                    raise
+            else:
+                if wait is None or not (isinstance(answer, int) and answer in TRANSIENT):
+                    return answer
+            sleep(wait)
+    return call
+
+
+def _http_head_once(url: str) -> int:
     opener = urllib.request.build_opener(_NoRedirect)
     request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "fieldatlas-release-links"})
     try:
@@ -119,6 +142,9 @@ def http_head(url: str) -> int:
             return response.status
     except urllib.error.HTTPError as error:
         return error.code
+
+
+http_head = retrying(_http_head_once)
 
 
 def api_release(repo: str) -> Release:
@@ -134,7 +160,7 @@ def api_release(repo: str) -> Release:
             if error.code == 404:
                 return None
             raise OSError(f"GitHub API answered {error.code}") from error
-    return fetch
+    return retrying(fetch)
 
 
 def main(argv: list[str] | None = None) -> int:
