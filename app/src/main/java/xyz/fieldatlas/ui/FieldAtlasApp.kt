@@ -181,16 +181,18 @@ fun FieldAtlasApp(
     fun askAnew(question: String) {
         if (researchState.attachments.isNotEmpty()) pendingQuestion = question else startQuestion(question)
     }
-    // Composed outside the page's theme block, so it takes the theme itself.
+    // These dialogs are composed outside the page's theme block below, so each takes the theme itself.
     FieldAtlasTheme { xyz.fieldatlas.ui.more.AppUpdatePrompt(onOpenMore = { navigation.select(PrimaryDestination.More) }) }
     pendingQuestion?.let { question ->
-        xyz.fieldatlas.ui.theme.FieldAtlasDeleteDialog(
-            title = "Start a new question?",
-            message = "The files attached to your current question will be removed. Its answer, if any, stays in History.",
-            onKeep = { pendingQuestion = null },
-            onDelete = { pendingQuestion = null; startQuestion(question) },
-            deleteLabel = "Start new question",
-        )
+        FieldAtlasTheme {
+            xyz.fieldatlas.ui.theme.FieldAtlasDeleteDialog(
+                title = "Start a new question?",
+                message = "The files attached to your current question will be removed. Its answer, if any, stays in History.",
+                onKeep = { pendingQuestion = null },
+                onDelete = { pendingQuestion = null; startQuestion(question) },
+                deleteLabel = "Start new question",
+            )
+        }
     }
     // Loading state belongs to the live inference gateway. Do not restore a stale "started"
     // flag after process death, when the new gateway is Idle again.
