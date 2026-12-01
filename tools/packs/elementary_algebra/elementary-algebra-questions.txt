@@ -1,0 +1,33 @@
+Field Atlas test questions for the OpenStax Elementary Algebra 2e collection (issue #38)
+Thirty questions, written before the build. The SHA-256 of this file is posted on issue #38.
+
+1. What is the order of operations for simplifying a mathematical expression?
+2. Evaluate 5^2 - 3 x 4 + 8 / 2 using the order of operations.
+3. What is -8 - (-3) + 5?
+4. What are the steps in the general strategy for solving linear equations?
+5. Solve for x: 5x - 7 = 18.
+6. Solve for y: y/4 + 3 = 11.
+7. What is the distance, rate, and time formula?
+8. A car travels at 60 miles per hour for 2.5 hours. How far does it travel?
+9. A right triangle has legs of length 9 and 12. What is the length of the hypotenuse?
+10. What is the formula for the slope of a line?
+11. What is the slope-intercept form of the equation of a line?
+12. What is the slope of the line through the points (2, 3) and (6, 11)?
+13. How do you solve a system of equations by substitution?
+14. How do you solve a system of equations by elimination?
+15. Solve the system: x + y = 10 and x - y = 4.
+16. How do you multiply two binomials using the FOIL method?
+17. Add the polynomials (4x^2 + 3x - 2) + (x^2 - 5x + 6).
+18. Multiply the monomials (2x^3)(5x^4).
+19. What are the steps to factor a trinomial of the form x^2 + bx + c?
+20. Factor x^2 + 7x + 12.
+21. Factor x^2 - 9.
+22. How do you add or subtract rational expressions with unlike denominators?
+23. Simplify (x^2 - 4) / (x + 2).
+24. Solve the proportion 2/3 = x/9.
+25. How do you simplify a square root?
+26. Simplify the square root of 72.
+27. Solve for x: the square root of (x + 5) = 4.
+28. What is the Quadratic Formula?
+29. How do you solve a quadratic equation by completing the square?
+30. Solve x^2 - 5x + 6 = 0 using the Quadratic Formula.
