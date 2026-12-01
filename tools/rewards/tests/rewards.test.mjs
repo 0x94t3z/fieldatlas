@@ -154,6 +154,15 @@ test('an issue or a pull request is paid once, and cancelled or failed proposals
   assert.equal(decide({ pr: pr(), ledger: ledger([row({ issue: 7, status: 'failed' })]), policy, today }).ok, true);
 });
 
+test('a reward already queued is not checked against the limits again, so its own row does not count against it', () => {
+  // A full month: the queued row for issue 7 plus enough of other people's rows to pass both monthly limits.
+  const rows = [row({ issue: 7, date: '2026-11-03', contributor: 'alice', address: ADDRESS, amount: 5000000, status: 'proposed' }),
+    row({ issue: 3, date: '2026-11-04', amount: 50000000 }), row({ issue: 4, date: '2026-11-05', contributor: 'dave', amount: 50000000 })];
+  assert.deepEqual(reasons({}, rows), ['Issue #7 already has a reward queued.']);
+  // Without the earlier row the limits still apply.
+  assert.match(reasons({}, rows.slice(1)).join(), /over 100,000,000 ATLAS/);
+});
+
 test('the zero address, the token and the pool cannot receive a reward', () => {
   for (const bad of ['0x0000000000000000000000000000000000000000', '0xB462A5039a540883508Ee37b5cF3999647557ba3', PINNED.poolWallet]) {
     assert.match(reasons({ body: `Closes #7\n\nBase address: ${bad}` }).join(), /cannot receive a reward/);

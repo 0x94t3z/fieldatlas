@@ -143,7 +143,9 @@ export function decide({ pr, ledger, policy, today }) {
   const rows = (ledger.rewards || []).filter(active).filter(row => !malformed(row));
   const earlier = rows.find(row => row.issue === issue.number || row.link === pr.url);
   if (earlier) reasons.push(`${earlier.link === pr.url ? 'This pull request' : `Issue #${issue.number}`} already has a reward ${earlier.status === 'paid' ? 'paid' : 'queued'}.`);
-  if (amount !== null) {
+  // Once a reward is queued or paid, the limits are not checked again: its own row would count against it and the comment
+  // would tell the contributor to wait for a payment that is already on its way.
+  if (amount !== null && !earlier) {
     const month = today.slice(0, 7);
     // The maintainer's own rows (the payment test) count against the pool but not against contributors' monthly room.
     const thisMonth = rows.filter(row => row.date.startsWith(month) && !(policy.maintainers || []).includes(row.contributor));
