@@ -128,9 +128,10 @@ object EvidenceRelevance {
         expandedTerms: List<String> = emptyList(),
         question: String? = null,
     ): List<Evidence> {
-        val ordinary = keepOrdinary(withoutUnaskedProposals(evidence, question), questionTerms, expandedTerms, question)
+        val ordinary = keepOrdinary(withoutUnaskedTextbooks(withoutUnaskedProposals(evidence, question), question),
+            questionTerms, expandedTerms, question)
         if (question == null || MultipartEvidence.clauses(question).isEmpty()) return ordinary
-        val partial = clauseGroups(evidence, question).flatten()
+        val partial = clauseGroups(withoutUnaskedTextbooks(evidence, question), question).flatten()
         val eligible = partial.map { Triple(it.documentId, it.chunkId, it.source) }.toSet()
         // A full-question bag of words must not bypass a dependent clause's entity
         // scope, particularly on source-only file/section queries. Preserve ordinary
@@ -152,6 +153,41 @@ object EvidenceRelevance {
     }
 
     private fun isProposal(item: Evidence) = item.documentId.startsWith("eip-") || item.documentId.startsWith("erc-")
+
+    /**
+     * Maths and statistics textbooks answer only questions about maths. Their word problems share everyday words with
+     * anything: two Elementary Algebra exercises on square roots ("dropped a light bulb from the top of a 64 foot tall
+     * tree") took the slots of the Tree article for "What do tree roots do?". A question with any maths word, number
+     * sum or word problem keeps them, so a missed word only keeps today's behaviour for a question that is not about
+     * maths; the pattern was checked against every test question of the three textbook packs.
+     */
+    internal fun withoutUnaskedTextbooks(evidence: List<Evidence>, question: String?): List<Evidence> {
+        if (question == null || mathContext.containsMatchIn(question)) return evidence
+        return evidence.filterNot { item -> textbooks.any(item.documentId::startsWith) }
+    }
+
+    private val mathContext = Regex("""(?i)\b(?:math\w*|maths|algebra\w*|arithmetic\w*|geometr\w*|trigonometr\w*|calculus|""" +
+        """equations?|formulas?|formulae|solve[sd]?|solving|solutions? (?:of|to|for) (?:the |an? )?(?:equation|inequalit|system)\w*|""" +
+        """calculat\w*|comput\w*|evaluate[sd]?|simplif\w*|expand\w*|numbers?|numerals?|integers?|digits?|fractions?|fractional|""" +
+        """decimals?|percent\w*|per cent|ratios?|proportion\w*|rates? of change|sums?|products? of|quotients?|remainders?|""" +
+        """multipl\w*|divid\w*|divisi\w*|divisors?|subtract\w*|addition|adding|add (?:and|or) subtract|times tables?|""" +
+        """exponents?|exponential|powers? of|squared|cubed|square roots?|cube roots?|nth roots?|""" +
+        """roots? of (?:an? |the )?(?:equation|polynomial|number|quadratic)|radicals? (?:expression|sign)|radicals|""" +
+        """polynomials?|monomials?|binomials?|trinomials?|quadratics?|linear|slopes?(?! of (?:mount|mt|a hill|the hill|a roof|the roof))|""" +
+        """intercepts?|graph(?:ing|ed)? (?:of )?(?:an? |the )?(?:line|equation|function|inequalit\w*|parabola)|parabola\w*|""" +
+        """coordinates?|axis|axes|inequalit\w*|variables?|coefficients?|constants? term|""" +
+        """factor(?:s|ing|ed|i[sz]e|i[sz]ation)?(?! (?:that|which) )|greatest common|least common|lcm|gcf|gcd|prime (?:numbers?|factor\w*)|""" +
+        """algebraic|expressions? (?:with|in) |order of operations|absolute value|whole numbers?|real numbers?|rational|irrational|""" +
+        """reciprocals?|scientific notation|round(?:ed|ing)? (?:to|off)|nearest (?:whole|tenth|hundredth|thousandth|ten|hundred|thousand)|""" +
+        """estimat\w*|mean|median|mode|averages?|standard deviations?|variances?|z-?scores?|probabilit\w*|statistic\w*|""" +
+        """hypothes[ie]s|confidence intervals?|samples?|sampling|distributions?|regression|correlation\w*|percentiles?|quartiles?|""" +
+        """histograms?|box ?plots?|frequenc\w*|outliers?|p-?values?|chi-?square|t-?tests?|areas? of|perimeters?|volumes? of|""" +
+        """circumference|angles?|triangles?|rectangles?|squares? (?:of|with)|circles?|diameter|radius|pythagor\w*|theorems?|""" +
+        """units? conversion|convert\w*|simple interest|compound interest|interest rate|word problems?|functions? of x|f\(x\)|""" +
+        """x-?values?|y-?values?)\b|\d\s*[-+*/×÷^=<>]\s*\(?-?\d|\d\s*%|\b\d+\s*(?:x|y|n)\b|\b[xy]\s*[\^²³]|\$[^$]+\$|""" +
+        """\d[\d.,]*\s*[x×]\s*\(?-?\d|\(-?\d|\btype (?:i|ii|1|2) errors?\b|\bevents?\b(?= [a-z] and [a-z]\b)|""" +
+        """\b(?:independent|mutually exclusive|dependent) events?\b|\d.*\bhow (?:far|much|many|long)\b|\bhow (?:far|much|many|long)\b.*\d|""" +
+        """\d.*\bwhat (?:was|is|will be) the (?:temperature|total|cost|price|distance|speed|change|difference|answer|result|value)\b""")
 
     private val cryptoContext = Regex("(?i)\\b(?:crypto\\w*|bitcoin\\w*|btc|ethereum|ether|eth|blockchains?|chains?|on-?chain|wallets?|tokens?|nfts?|" +
         "defi|dao|daos|dapps?|smart contracts?|contracts?|solidity|vyper|evm|gas|gwei|wei|stak\\w*|validators?|rollups?|layer ?(?:1|2|one|two)|l[12]|" +
