@@ -144,6 +144,19 @@
       "url": "https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/45005d6173dfd07d68f9a8962462d161b8be1a18/openstax-introductory-statistics/0.1.0-leviathan/openstax-introductory-statistics-0.1.0-leviathan.fapack",
       "recommended": false,
       "category": "Science"
+    },
+    {
+      "id": "openstax-elementary-algebra",
+      "version": "0.1.0-leviathan",
+      "title": "Mathematics: Elementary algebra",
+      "description": "Linear equations, graphs, factoring, quadratics. OpenStax Elementary Algebra 2e in 10 chapters with worked examples, exercises, solutions and glossaries, formulas written as LaTeX · February 2026 revision.",
+      "license": "CC-BY-4.0",
+      "bytes": 1962817,
+      "installedBytes": 5358887,
+      "sha256": "3b0273a6e86d2c8f748d7eda713d991723876a47002ae339f723197b07d8f736",
+      "url": "https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/b78deef976e0ebc46f3904824105f19832e05259/openstax-elementary-algebra/0.1.0-leviathan/openstax-elementary-algebra-0.1.0-leviathan.fapack",
+      "recommended": false,
+      "category": "Science"
     }
   ]
 }

@@ -22,7 +22,7 @@ The 1.4.0 release measurements ([sets 4 to 6](docs/evaluation.md#140-release-bui
 | Practical skills (`practical-skills`) | 2026.11.14-leviathan | 760,913 | `19f5c8be66f4955fc99d0a70d47abe47edcb7980df3c9da83c46e679d53079f9` | USDA Complete Guide to Home Canning (2015), FEMA Are You Ready? (2020), CDC, NWS and USGS pages and fact sheets, ATP 3-50.21 (2018), fetched 13 November 2026 | US government work | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/c7d623e43d4c35db9036db8b21e4e47f5f70a0d3/practical-skills/2026.11.14-leviathan/practical-skills-2026.11.14-leviathan.fapack) |
 | Mathematics: Prealgebra (`openstax-maths-stats`) | 0.1.1-leviathan | 1,601,662 | `18b66f6bb4fe3ea02495f3cc126c3a80ff3ad8f296491899c78e07a52e5ae545` | OpenStax Prealgebra 2e, its 60 numbered sections with their glossaries, extracted from openstax/osbooks-prealgebra-bundle at pinned commit 7fcdabf0364f3b308c0190557dfc961b579b374c (19 February 2026) | CC BY 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/b528aa8c6b759f2c97e58c61d90067241554db59/openstax-maths-stats/0.1.1-leviathan/openstax-maths-stats-0.1.1-leviathan.fapack) |
 | Mathematics: Introductory statistics (`openstax-introductory-statistics`) | 0.1.0-leviathan | 1,872,927 | `0ff4caf21edd5ed73ee372d5f2c2f6a942f8658ee39ce83a5f51ff0ccf0e1cb8` | OpenStax Introductory Statistics 2e, its 13 chapter introductions, 80 numbered sections with their glossaries and two appendices, extracted from openstax/osbooks-introductory-statistics-bundle at pinned commit 50ec91749080bb040b57bb40c34337cacc994cba (17 March 2026) | CC BY 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/45005d6173dfd07d68f9a8962462d161b8be1a18/openstax-introductory-statistics/0.1.0-leviathan/openstax-introductory-statistics-0.1.0-leviathan.fapack) |
-| Mathematics: Elementary algebra (`openstax-elementary-algebra`) | 0.1.0 | 4,094,055 | `6f60d7da3aba63fc0b641e4b557a85e60bb68ba26e3c9c17aeb15d976e498f3a` | OpenStax Elementary Algebra 2e, one passage per numbered section, extracted from openstax/osbooks-prealgebra-bundle at pinned commit 7fcdabf0364f3b308c0190557dfc961b579b374c (19 February 2026), read 1 December 2026 | CC BY 4.0 | Not yet hosted: built from this repository with tools/packs/build_elementary_algebra_pack.py (issue #38) |
+| Mathematics: Elementary algebra (`openstax-elementary-algebra`) | 0.1.0-leviathan | 1,962,817 | `3b0273a6e86d2c8f748d7eda713d991723876a47002ae339f723197b07d8f736` | OpenStax Elementary Algebra 2e, one passage per numbered section, extracted from openstax/osbooks-prealgebra-bundle at pinned commit 7fcdabf0364f3b308c0190557dfc961b579b374c (19 February 2026), read 1 December 2026 | CC BY 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/b78deef976e0ebc46f3904824105f19832e05259/openstax-elementary-algebra/0.1.0-leviathan/openstax-elementary-algebra-0.1.0-leviathan.fapack) |
 
 **Where to download.** Every collection is hosted on Hugging Face, in
 [Field Atlas Knowledge Packs](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge) and
@@ -362,10 +362,12 @@ commit.
 
 `tools/packs/build_elementary_algebra_pack.py` builds the keyword-only pack
 (`openstax-elementary-algebra`, version `0.1.0`, schema 1) the way the Prealgebra pack is built:
-4,094,055 bytes, 1,698 passages, SHA-256 `6f60d7da3aba63fc0b641e4b557a85e60bb68ba26e3c9c17aeb15d976e498f3a` with
-SQLite 3.45.1 (another SQLite version writes the same passages into different bytes). It carries
-`ATTRIBUTION.txt` inside. It has no meaning-search vectors. The answers run is in
-`tools/packs/elementary_algebra/`.
+4,094,055 bytes, 1,698 passages, SHA-256 `e88e58be76be8e2b1e91f4e831a17728704c3e81ebc9cf4a3a2e8e7235cc8c67` with
+SQLite 3.53.4 (another SQLite version writes the same passages into different bytes).
+`0.1.0-leviathan`, the hosted file, holds the same passages with a Leviathan 0.2.0 index
+(`index_pack_for_leviathan.py`, `build_dual_search_pack.py`, `package_search_upgrade.py --compressed`) and
+installs to 5,358,887 bytes. Both carry `ATTRIBUTION.txt` inside. It has no meaning-search vectors. The
+answers run is in `tools/packs/elementary_algebra/`.
 
 ## Mathematics: Introductory statistics (November 16)
 

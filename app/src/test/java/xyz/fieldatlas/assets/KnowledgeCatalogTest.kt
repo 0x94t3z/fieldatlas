@@ -196,6 +196,23 @@ class KnowledgeCatalogTest {
         }
     }
 
+    @Test fun elementaryAlgebraDownloadMatchesHostedArtifactInBothCatalogs() {
+        for (name in listOf("catalog.json", "catalog-2.json")) {
+            val pack = KnowledgeCatalog.parse(File("src/main/assets/knowledge/$name").readText()).packs
+                .single { it.id == "openstax-elementary-algebra" }
+            assertEquals("0.1.0-leviathan", pack.version)
+            assertEquals("Mathematics: Elementary algebra", pack.title)
+            assertEquals(1_962_817L, pack.bytes)
+            assertEquals(5_358_887L, pack.installedBytes)
+            assertEquals("3b0273a6e86d2c8f748d7eda713d991723876a47002ae339f723197b07d8f736", pack.sha256)
+            assertEquals("CC-BY-4.0", pack.license)
+            assertEquals("Science", pack.category)
+            // Not marked recommended while the collection is new.
+            assertFalse(pack.recommended)
+            assertEquals("https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/b78deef976e0ebc46f3904824105f19832e05259/openstax-elementary-algebra/0.1.0-leviathan/openstax-elementary-algebra-0.1.0-leviathan.fapack", pack.url)
+        }
+    }
+
     @Test fun introductoryStatisticsDownloadMatchesHostedArtifactInBothCatalogs() {
         for (name in listOf("catalog.json", "catalog-2.json")) {
             val pack = KnowledgeCatalog.parse(File("src/main/assets/knowledge/$name").readText()).packs
