@@ -85,6 +85,88 @@ class ListingNoteTest {
             ListingNote.checked("Pizza & Sfizi serves pizza [S1]. Max serves burgers and is at Norra [S2", "q", rome, cutOff = true))
     }
 
+    private fun place(n: Int, name: String, vegan: String, more: String) = Evidence("osm-place-n$n", "osm-place-n$n:0000", "Singapore — $name",
+        "https://www.openstreetmap.org/node/$n", "Destination: Singapore\nCategory: Eat\nPlace: $name\nType: restaurant\nVegan: $vegan\n$more\n" +
+            "Latitude: 1.320982\nLongitude: 103.905392\nMap data snapshot: 2026-10-02 (© OpenStreetMap contributors)", -10.0)
+    private val singapore = listOf(
+        place(11, "VeganBurg", "fully vegan", "Cuisine: burger, ice cream\nAddress: Jalan Eunos, Singapore"),
+        place(12, "Veg-An", "fully vegan", "Cuisine: japanese\nAddress: Sam Leong Road 11, 207903\nHours in source: We-Su 10:00-14:00"),
+        place(13, "nomVnom Bistro", "fully vegan", "Cuisine: burger, pizza, salad\nAddress: Eu Tong Sen Street 6, 059817 Singapore"),
+        place(14, "Prive Restaurant", "vegan options", "Cuisine: western, asian\nAddress: Keppel Bay Vista 2, 098382 Singapore"),
+    )
+
+    // Singapore, 5 Dec 2026: two of six answers listed the places in one sentence or as bullets and were dropped whole.
+    @Test fun aListOfPlacesIsCheckedPlaceByPlace() {
+        val bullets = "The listed vegan restaurants in Singapore are:\n\n" +
+            "- VeganBurg, a fully vegan burger and ice cream restaurant at Jalan Eunos [S1].\n" +
+            "- Veg-An, a fully vegan Japanese restaurant at Sam Leong Road 11 [S2].\n" +
+            "- nomVnom Bistro, a fast food place with fully vegan burger, pizza and salad at Eu Tong Sen Street 6 [S3].\n" +
+            "- Prive Restaurant, which has vegan options at Keppel Bay Vista 2 [S4]."
+        val three = "VeganBurg, a fully vegan burger and ice cream restaurant at Jalan Eunos [S1]. " +
+            "Veg-An, a fully vegan Japanese restaurant at Sam Leong Road 11 [S2]. " +
+            "nomVnom Bistro, a fast food place with fully vegan burger, pizza and salad at Eu Tong Sen Street 6 [S3]."
+        assertEquals(three, ListingNote.checked(bullets, "q", singapore))
+        val oneSentence = "Singapore has several vegan restaurants listed: VeganBurg, a fully vegan burger and ice cream restaurant at Jalan Eunos; " +
+            "Veg-An, a fully vegan Japanese restaurant at Sam Leong Road 11; nomVnom Bistro, a fast food place with fully vegan burger, pizza and salad " +
+            "at Eu Tong Sen Street 6; and Prive Restaurant, which has vegan options at Keppel Bay Vista 2 [S1][S2][S3][S4]."
+        assertEquals(three, ListingNote.checked(oneSentence, "q", singapore))
+        // Each part answers for the place it names, and the list is read only up to its first wrong part: a later part
+        // may lean on it ("next to that address").
+        assertEquals("VeganBurg is fully vegan [S1].",
+            ListingNote.checked("VeganBurg is fully vegan; Prive Restaurant is fully vegan; Veg-An is at Sam Leong Road 11 [S1][S4][S2].", "q", singapore))
+        assertNull(ListingNote.checked("The listed places are: Prive Restaurant, fully vegan, at Keppel Bay Vista 2 [S4]; " +
+            "Veg-An, a short walk from that address [S2].", "q", singapore))
+        assertEquals("a part that opens with an article opens a statement", "The fully vegan VeganBurg at Jalan Eunos [S1]. Veg-An at Sam Leong Road 11 [S2].",
+            ListingNote.checked("The listed places are: the fully vegan VeganBurg at Jalan Eunos; and Veg-An at Sam Leong Road 11 [S1][S2].", "q", singapore))
+        assertEquals("VeganBurg is at Jalan Eunos [S1].",
+            ListingNote.checked("VeganBurg is at Jalan Eunos [S1]; Veg-An is at Keppel Bay Vista 2 [S2]; Prive Restaurant is at Sam Leong Road 11 [S4].", "q", singapore))
+        assertNull("fully vegan beside a place that is not, in one statement",
+            ListingNote.checked("VeganBurg, Veg-An and Prive Restaurant are fully vegan [S1][S2][S4].", "q", singapore))
+        assertEquals("the same said of places that are", "VeganBurg, Veg-An and nomVnom Bistro are fully vegan [S1][S2][S3].",
+            ListingNote.checked("VeganBurg, Veg-An and nomVnom Bistro are fully vegan [S1][S2][S3].", "q", singapore))
+        assertNull("whichever place is named last", ListingNote.checked("Prive Restaurant, VeganBurg and Veg-An are fully vegan [S4][S1][S2].", "q", singapore))
+        assertEquals("a name that opens without a capital still opens a statement", "Veg-An is fully vegan [S2]. nomVnom Bistro is fully vegan [S3]. VeganBurg is fully vegan [S1].",
+            ListingNote.checked("Veg-An is fully vegan [S2]. nomVnom Bistro is fully vegan [S3]. VeganBurg is fully vegan [S1]. Prive Restaurant has vegan options [S4].", "q", singapore))
+        assertEquals("Veg-An (Sam Leong Road 11; We-Su 10:00-14:00) is fully vegan [S2].",
+            ListingNote.checked("Veg-An (Sam Leong Road 11; We-Su 10:00-14:00) is fully vegan [S2].", "q", singapore))
+        // A semicolon inside opening hours is no list: the sentence is checked as it stands.
+        assertEquals("Veg-An is open We-Su 10:00-14:00; it serves Japanese food [S2].",
+            ListingNote.checked("Veg-An is open We-Su 10:00-14:00; it serves Japanese food [S2].", "q", singapore))
+        // A bullet the token limit cut is dropped like any cut sentence.
+        assertEquals("VeganBurg is fully vegan [S1].",
+            ListingNote.checked("- VeganBurg is fully vegan [S1].\n- Veg-An is a Japanese restaurant at Sam Leong [S2", "q", singapore, cutOff = true))
+    }
+
+    @Test fun aNumberIsBackedOnlyByTheSameNumber() {
+        assertNull("part of a postcode is not a house number", ListingNote.checked("Veg-An is at Sam Leong Road 79 [S2].", "q", singapore))
+        assertNull(ListingNote.checked("nomVnom Bistro is at Eu Tong Sen Street 59 [S3].", "q", singapore))
+        assertEquals("the hour of a listed time", "Veg-An opens at 10 and closes at 14 [S2].",
+            ListingNote.checked("Veg-An opens at 10 and closes at 14 [S2].", "q", singapore))
+        assertEquals("Veg-An is at Sam Leong Road 11, 207903 [S2].", ListingNote.checked("Veg-An is at Sam Leong Road 11, 207903 [S2].", "q", singapore))
+    }
+
+    // Rome and Seoul, 5 Dec 2026: read as a whole, a sentence naming several places passed with one place's street on
+    // another, and "a vegan restaurant" was said of a place that only has vegan options.
+    @Test fun eachPlaceAnswersOnlyForItsOwnListing() {
+        val florida = Evidence("osm-place-n2", "osm-place-n2:0000", "Rome — Pizza Florida", "https://www.openstreetmap.org/node/2",
+            "Destination: Rome\nCategory: Eat\nPlace: Pizza Florida\nType: fast food\nVegan: vegan options\nCuisine: pizza\nAddress: Via Florida 25, 00186", -10.0)
+        val rome = listOf(sfizi, florida, vigne, briciole)
+        assertNull("a neighbour's address in one sentence", ListingNote.checked("Other places listed are Pizza Florida at Via Florida 25, " +
+            "Mille idee di pizza at Via delle Vigne 86d, and Briciole di Pane at Via delle Vigne 86d [S2][S3][S4].", "q", rome))
+        assertEquals("Pizza Florida is at Via Florida 25, and Mille idee di pizza is at Via delle Vigne 86d [S2][S3].",
+            ListingNote.checked("Pizza Florida is at Via Florida 25, and Mille idee di pizza is at Via delle Vigne 86d [S2][S3].", "q", rome))
+        assertNull("a street its listing does not give, with no number", ListingNote.checked("Briciole di Pane is on Via delle Vigne [S4].", "q", rome))
+        assertNull("a district no listing names", ListingNote.checked("Pizza Florida is a pizza place in Trastevere [S2].", "q", rome))
+        assertEquals("the town asked about", "Pizza Florida is a pizza place in Rome [S2].",
+            ListingNote.checked("Pizza Florida is a pizza place in Rome [S2].", "pizza in rome", rome))
+        assertNull("vegan options is not a vegan restaurant", ListingNote.checked("Prive Restaurant is a vegan restaurant [S4].", "q", singapore))
+        assertEquals("Prive Restaurant has vegan options and serves western and asian food [S4].",
+            ListingNote.checked("Prive Restaurant has vegan options and serves western and asian food [S4].", "q", singapore))
+        assertNull("another listing's dish", ListingNote.checked("Prive Restaurant serves burgers [S4].", "q", singapore))
+        assertEquals("a name is not a claim", "The listed places are VeganBurg and Prive Restaurant [S1][S4].",
+            ListingNote.checked("The listed places are VeganBurg and Prive Restaurant [S1][S4].", "q", singapore))
+    }
+
     @Test fun theListComesFirstAndTheReaderRefinesIt() = runBlocking {
         val reader = Reader("Max is a burger fast food place with vegan options at Norra Esplanaden 8 [S1].")
         val events = ResearchOrchestrator(Retriever { _, _, _ -> listOf(max) }, reader).research("vegan restaurants in haparanda").toList()
