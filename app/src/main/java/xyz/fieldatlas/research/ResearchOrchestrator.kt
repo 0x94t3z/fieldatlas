@@ -3,6 +3,9 @@ package xyz.fieldatlas.research
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import com.arm.aichat.PromptProgress
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.catch
@@ -10,6 +13,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import xyz.fieldatlas.inference.InferenceGateway
 
 class ResearchOrchestrator(
@@ -66,6 +72,9 @@ class ResearchOrchestrator(
      * fallback 1. Measurement only: "memory", "careful" (a safety instruction added) and "cited" (the saved-passage route).
      */
     private val smallModelFirstAid: String = "fallback",
+    /** How long a run may go without a word of its answer, and how long in all, before its model is stopped (see [SlowModelAnswer]). */
+    private val answerWaitMillis: Long = SlowModelAnswer.WAIT_MILLIS,
+    private val answerLimitMillis: Long = SlowModelAnswer.LIMIT_MILLIS,
 ) {
     /** Prefill progress of the loaded engine, surfaced for the activity line. */
     val promptProgress: StateFlow<PromptProgress?> get() = inference.promptProgress
@@ -351,8 +360,80 @@ class ResearchOrchestrator(
         return VenueLookup.answer(asked, eating) ?: VenueLookup.nothingListed(asked, town, eating)
     }
 
+    private enum class Patience { WAIT, LIMIT }
+    private object RunEnded
+
+    /**
+     * [run], stopped when its model is too slow for this phone: with no word of the answer after [answerWaitMillis] the
+     * page gets what the search found (see [SlowModelAnswer]); still writing after [answerLimitMillis], it keeps what was
+     * written, marked unfinished. The guard for a model that stops making progress cannot see a model that is only slow.
+     * After the run has given its answer nothing here applies: a note added to a list of places has its own limit.
+     */
+    private fun withinPatience(question: String, run: Flow<ResearchEvent>): Flow<ResearchEvent> = flow {
+        coroutineScope {
+            val startedAt = monotonicMillis()
+            val events = Channel<ResearchEvent>(Channel.UNLIMITED)
+            val producer = launch { try { run.collect { events.send(it) } } finally { events.close() } }
+            val wait = launch { delay(answerWaitMillis) }
+            val limit = launch { delay(answerLimitMillis) }
+            var sources = emptyList<Evidence>()
+            var preview: Evidence? = null
+            var previewChosen = false
+            var lead = ""
+            var shown = ""
+            var settled = false
+            try {
+                while (true) {
+                    val writing = shown.removePrefix(lead).isNotBlank()
+                    val next: Any = select {
+                        events.onReceiveCatching { it.getOrNull() ?: RunEnded }
+                        if (!settled && !writing) wait.onJoin { Patience.WAIT }
+                        if (!settled) limit.onJoin { Patience.LIMIT }
+                    }
+                    if (next is ResearchEvent) {
+                        when (next) {
+                            is ResearchEvent.Sources -> sources = next.evidence
+                            is ResearchEvent.Preview -> { preview = next.evidence; previewChosen = next.chosen }
+                            is ResearchEvent.Lead -> { lead = next.text; shown = next.text }
+                            is ResearchEvent.Token -> shown = if (next.replace) next.text else shown + next.text
+                            is ResearchEvent.Complete, is ResearchEvent.Failed, is ResearchEvent.InsufficientEvidence -> settled = true
+                            else -> Unit
+                        }
+                        emit(next)
+                        continue
+                    }
+                    if (next === RunEnded) break
+                    producer.cancel()
+                    // The engine hears the stop inside the step it is in; waiting for it leaves the model free for the next question.
+                    withTimeoutOrNull(STOP_GRACE_MILLIS) { producer.join() }
+                    if (next == Patience.WAIT) {
+                        val answer = SlowModelAnswer.unstarted(question, lead, sources, preview, previewChosen, answerWaitMillis)
+                        if (answer.sources.isNotEmpty()) emit(ResearchEvent.Sources(answer.sources))
+                        emit(ResearchEvent.Token(answer.text, replace = true))
+                        emit(ResearchEvent.Complete(ResearchMetrics(retrievalMillis = 0, timeToFirstTokenMillis = null,
+                            totalMillis = elapsed(startedAt, monotonicMillis()), generatedTokenCount = 0,
+                            citedSourceIds = answer.cited, hasUnmappedCitation = false)))
+                    } else {
+                        emit(ResearchEvent.Token(SlowModelAnswer.unfinished(shown, answerLimitMillis), replace = true))
+                        emit(ResearchEvent.Complete(ResearchMetrics(retrievalMillis = 0, timeToFirstTokenMillis = null,
+                            totalMillis = elapsed(startedAt, monotonicMillis()), generatedTokenCount = TokenEstimate.of(shown.removePrefix(lead)),
+                            citedSourceIds = AnswerText.citationAudit(shown, sources.size).citedSourceIds, hasUnmappedCitation = false)))
+                    }
+                    break
+                }
+            } finally {
+                wait.cancel()
+                limit.cancel()
+                producer.cancel()
+            }
+        }
+    }
+
+    private fun arithmetic(question: String, lead: String?, maxOutputTokens: Int): Flow<ResearchEvent> =
+        withinPatience(question, arithmeticRun(question, lead, maxOutputTokens))
+
     /** The model works a self-contained sum from the question's own numbers, each step checked. */
-    private fun arithmetic(question: String, lead: String?, maxOutputTokens: Int): Flow<ResearchEvent> = flow {
+    private fun arithmeticRun(question: String, lead: String?, maxOutputTokens: Int): Flow<ResearchEvent> = flow {
         if (!activeRun.compareAndSet(false, true)) {
             emit(ResearchEvent.Failed("Another local research run is active"))
             return@flow
@@ -459,6 +540,18 @@ class ResearchOrchestrator(
         preferredGuideId: String? = null,
         topic: TopicEvidence.Carried? = null,
         libraryWithFiles: Boolean = false,
+    ): Flow<ResearchEvent> = withinPatience(question,
+        researchRun(question, resultLimit, contextTokenBudget, maxOutputTokens, attachments, preferredGuideId, topic, libraryWithFiles))
+
+    private fun researchRun(
+        question: String,
+        resultLimit: Int,
+        contextTokenBudget: Int,
+        maxOutputTokens: Int,
+        attachments: List<xyz.fieldatlas.attachments.ExtractedAttachment>,
+        preferredGuideId: String?,
+        topic: TopicEvidence.Carried?,
+        libraryWithFiles: Boolean,
     ): Flow<ResearchEvent> = flow {
         if (question.isBlank()) {
             emit(ResearchEvent.Failed("Question must not be blank"))
@@ -1858,14 +1951,18 @@ class ResearchOrchestrator(
     private suspend fun listingNote(question: String, listings: List<Evidence>): String? {
         val (prompt, opening) = PromptBuilder.readerOverListings(question, listings)
         val written = StringBuilder()
-        try {
-            inference.readPassages(prompt, ListingNote.MAX_TOKENS, PromptBuilder.READER_SYSTEM, opening).collect { written.append(it) }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            // The list above is the answer; a note that could not be written is simply not shown.
-            return null
+        // The list above is the answer; a note that could not be written, or not in reasonable time, is simply not shown.
+        val finished = withTimeoutOrNull(minOf(answerWaitMillis, SlowModelAnswer.NOTE_MILLIS)) {
+            try {
+                inference.readPassages(prompt, ListingNote.MAX_TOKENS, PromptBuilder.READER_SYSTEM, opening).collect { written.append(it) }
+                true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                false
+            }
         }
+        if (finished != true) return null
         return ListingNote.checked(written.toString(), question, listings, cutOff = inference.lastHitLimit)
     }
 
@@ -1935,6 +2032,8 @@ class ResearchOrchestrator(
     private companion object {
         /** Fixed before the sealed set 61 was scored (2 Nov 2026): 17 of the 18 guides it added there were right. */
         const val CLASSIFIER_THRESHOLD = 0.3
+        /** How long a run stopped for slowness is given to let go of the model before its page is shown anyway. */
+        const val STOP_GRACE_MILLIS = 5_000L
         val CLASSIFIER_NEVER = setOf("none", "safe-drinking-water", "signaling")
         /** A message the rules pass over opens with the call line when the learned reading is at least this sure. */
         const val URGENT_ALONE = 0.7
