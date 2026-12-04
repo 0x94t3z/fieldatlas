@@ -32,6 +32,8 @@ data class AnswerRecord(
     /** How the answer was made (search, reading and writing times, tokens, citations), for its Answer details when it is
      * opened again; null for answers saved before this was kept, and for stopped ones. */
     val metrics: ResearchMetrics? = null,
+    /** A model's short cited note on a list of places, added after the list was shown (see ListingNote); null otherwise. */
+    val note: String? = null,
 ) {
     /** The topic this answer belongs to. One saved before topics existed is its own, keyed by when it was saved. */
     val topicKey: Long get() = topic ?: createdAtEpochMs
@@ -128,6 +130,16 @@ class AnswerHistoryStore(
         )
         synchronized(lock) {
             mutableRecords.value = listOf(entry) + mutableRecords.value
+        }
+        persist()
+    }
+
+    /** Keeps [note] with the latest saved answer to [question] that reads [answer]: it arrives after the answer is saved. */
+    fun annotate(question: String, answer: String, note: String) {
+        synchronized(lock) {
+            val at = mutableRecords.value.indexOfFirst { it.question == question.trim() && it.answer == answer }
+            if (at < 0) return
+            mutableRecords.value = mutableRecords.value.toMutableList().also { it[at] = it[at].copy(note = note) }
         }
         persist()
     }

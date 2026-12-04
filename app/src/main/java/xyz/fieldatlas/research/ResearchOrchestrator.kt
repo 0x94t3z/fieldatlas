@@ -1845,6 +1845,28 @@ class ResearchOrchestrator(
                 hasUnmappedCitation = false,
             ),
         ))
+        // The list is on screen and finished. A model trained to read passages then reads the same listings and adds a
+        // short cited note: the instant answer first, refined by the model after (asked for on 3 Dec 2026). Only that
+        // model: any other would be slow here or answer from memory, and which places exist is not for memory.
+        // Not for a hospital, a pharmacy or another essential: those lists are acted on as they stand.
+        if (inference.readsPassages && venue.sources.isNotEmpty() && !VenueLookup.asksEssential(question)) {
+            emit(ResearchEvent.Refining)
+            emit(ResearchEvent.Refined(listingNote(question, venue.sources)))
+        }
+    }
+
+    private suspend fun listingNote(question: String, listings: List<Evidence>): String? {
+        val (prompt, opening) = PromptBuilder.readerOverListings(question, listings)
+        val written = StringBuilder()
+        try {
+            inference.readPassages(prompt, ListingNote.MAX_TOKENS, PromptBuilder.READER_SYSTEM, opening).collect { written.append(it) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            // The list above is the answer; a note that could not be written is simply not shown.
+            return null
+        }
+        return ListingNote.checked(written.toString(), question, listings, cutOff = inference.lastHitLimit)
     }
 
     /** [VenueLookup.nothingListed] for a request for businesses no listing matched. */

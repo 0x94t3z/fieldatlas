@@ -258,6 +258,9 @@ object VenueLookup {
     /** The search for a destination's places to eat, used when nothing matched a more specific request. */
     fun eatingQuery(destination: String): String = "restaurants in $destination"
 
+    /** Whether [question] asks for an everyday essential (a hospital, a pharmacy, an ATM, a toilet, a station). */
+    fun asksEssential(question: String): Boolean = essential(withoutCareMentions(question)) != null
+
     /** A kind of place to go ("museums", "hostels"), which a city's listings answer rather than a general article. */
     fun isVenueKind(name: String) = venueWords.matches(name.trim())
 

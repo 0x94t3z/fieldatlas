@@ -249,6 +249,7 @@ class DesktopResearchTest {
             var sources = emptyList<Evidence>()
             val answer = StringBuilder()
             var metrics: ResearchMetrics? = null
+            var refinement: String? = null
             var error: String? = null
             var packedPrompt: String? = null
             val attachments = attachedFiles?.get(question)?.jsonArray.orEmpty().mapIndexed { index, file ->
@@ -302,6 +303,7 @@ class DesktopResearchTest {
                     is ResearchEvent.Complete -> metrics = event.metrics
                     is ResearchEvent.Failed -> error = event.message
                     is ResearchEvent.InsufficientEvidence -> error = event.reason
+                    is ResearchEvent.Refined -> refinement = event.note
                     else -> Unit
                 }
             }
@@ -325,6 +327,7 @@ class DesktopResearchTest {
                 meaningLeads?.let { put("meaningLeads", Json.encodeToJsonElement(it)) }
                 packedPrompt?.let { put("packedPrompt", it) }
                 put("visibleAnswer", AnswerText.finalized(answer.toString(), sources.size))
+                refinement?.let { put("refinement", it) }
                 put("metrics", Json.encodeToJsonElement(metrics))
             }
             save()

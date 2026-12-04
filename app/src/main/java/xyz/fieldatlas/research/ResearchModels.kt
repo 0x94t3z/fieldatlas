@@ -36,6 +36,13 @@ sealed interface ResearchEvent {
      */
     data class Thinking(val tokens: Int, val budget: Int) : ResearchEvent
     data class Complete(val metrics: ResearchMetrics) : ResearchEvent
+    /**
+     * After [Complete], for a list of places the app wrote itself: a model trained to read passages is now reading
+     * those listings to add a short cited note. The list is already the answer and stays as it is.
+     */
+    data object Refining : ResearchEvent
+    /** The note [Refining] promised, citing the listed places as [S1]..; null when the listings gave nothing to add. */
+    data class Refined(val note: String?) : ResearchEvent
     data class InsufficientEvidence(val reason: String) : ResearchEvent
     data class Failed(val message: String) : ResearchEvent
 }

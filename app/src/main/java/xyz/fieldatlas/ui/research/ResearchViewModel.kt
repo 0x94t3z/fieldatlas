@@ -92,6 +92,10 @@ data class ResearchUiState(
     val modelLoad: xyz.fieldatlas.inference.ModelLoad? = null,
     /** (tokens, budget) while a model that reasons first is thinking; null otherwise. */
     val thinking: Pair<Int, Int>? = null,
+    /** The answer is a finished list of places and the model is reading it to add a short note. */
+    val refining: Boolean = false,
+    /** That note, citing the listed places; shown under the list. */
+    val refinement: String? = null,
     val tokensWritten: Int = 0,
     /** The model's draft is being checked against the sources before it is shown. */
     val checking: Boolean = false,
@@ -389,7 +393,11 @@ class ResearchViewModel(
         // A dictation error describes the last recording, not a question typed since.
         if (mutableVoiceState.value.error != null && mutableVoiceState.value.phase == VoicePhase.Idle)
             mutableVoiceState.value = mutableVoiceState.value.copy(error = null)
-        if (mutableUiState.value.phase == ResearchPhase.Complete && question != mutableUiState.value.question) pruneInactiveAttachments()
+        if (mutableUiState.value.phase == ResearchPhase.Complete && question != mutableUiState.value.question) {
+            // The finished page is being left for a new question: a note still coming for it is not needed.
+            stopRefining()
+            pruneInactiveAttachments()
+        }
         mutableUiState.update { state ->
             if (state.phase == ResearchPhase.Complete && question != state.question) {
                 ResearchUiState(question = question, attachments = state.activeAttachments)
@@ -406,6 +414,23 @@ class ResearchViewModel(
     private val stoppingJobs = mutableListOf<kotlinx.coroutines.Job>()
 
     /** Cancels the running answer and remembers it, so the next run starts only after it has let go of the model. */
+    /**
+     * Runs whose answer is finished and which are only adding a note under a list of places. Kept by job, not by what
+     * the page shows: typing the next question clears the page while the note is still being written.
+     */
+    private val refiningJobs = mutableSetOf<Job>()
+
+    /** A note still being written never holds up the next question: it is given up, and the next run waits only for it to let go. */
+    private fun stopRefining() {
+        refiningJobs.filter { it.isActive }.forEach { job ->
+            job.cancel()
+            stoppingJobs += job
+            if (job === researchJob) researchJob = null
+        }
+        refiningJobs.clear()
+        mutableUiState.update { if (it.refining) it.copy(refining = false) else it }
+    }
+
     private fun stopRunning() {
         researchJob?.let { job -> job.cancel(); stoppingJobs.removeAll { it.isCompleted }; stoppingJobs += job }
         researchJob = null
@@ -414,6 +439,7 @@ class ResearchViewModel(
     fun submit() {
         // Trimmed as History saves it, so an answer read there is known as the one on the home's row.
         val question = mutableUiState.value.question.trim()
+        stopRefining()
         if (question.isBlank() || !mutableUiState.value.attachmentsReady || researchJob?.isActive == true) return
         beforeFollowUp = null
         run(question, asked = "", earlier = emptyList(), topic = System.currentTimeMillis(), byVoice = askedByVoice(question))
@@ -424,6 +450,7 @@ class ResearchViewModel(
      * follows, and that reading is what research runs on and what the progress screen shows.
      */
     fun submitFollowUp(text: String) {
+        stopRefining()
         val state = mutableUiState.value
         if (text.isBlank() || state.answer.isBlank() || state.isRunning || !state.attachmentsReady ||
             researchJob?.isActive == true) return
@@ -462,6 +489,7 @@ class ResearchViewModel(
     private fun run(question: String, asked: String, earlier: List<xyz.fieldatlas.research.FollowUp.Turn>, topic: Long,
                     carried: xyz.fieldatlas.research.TopicEvidence.Carried? = null, byVoice: Boolean = false,
                     selectedAttachments: List<AttachmentUiState> = mutableUiState.value.activeAttachments) {
+        stopRefining()
         // One answer is researched at a time on the phone: a question asked while another runs in the background
         // waits for it, and says so.
         val ahead = asides.filter { it.sink.state.isRunning }.mapNotNull { aside -> aside.job?.takeIf { it.isActive } }
@@ -496,6 +524,7 @@ class ResearchViewModel(
         // starts afresh and may attach others to the next question.
         val attached = selectedAttachments.mapNotNull { it.extracted }
         researchJob = scope.launch {
+            val self = coroutineContext[Job]
             if (withoutWaiting == null) {
                 // Waited for even if this run is cancelled meanwhile, so a run after it also waits for the one before.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { previous.forEach { it.join() }; ahead.forEach { it.join() } }
@@ -556,6 +585,18 @@ class ResearchViewModel(
                             checking = current.checking && marker,
                             thinking = current.thinking.takeIf { marker },
                         )
+                    }
+                    // After Complete, on the finished list: the page is not a run again, it only gains a note.
+                    is ResearchEvent.Refining -> {
+                        self?.let { refiningJobs += it }
+                        if (current.phase == ResearchPhase.Complete) current.copy(refining = true) else current
+                    }
+                    is ResearchEvent.Refined -> {
+                        self?.let { refiningJobs -= it }
+                        if (current.phase != ResearchPhase.Complete || !current.refining) current
+                        else current.copy(refining = false, refinement = event.note).also { state ->
+                            event.note?.let { historyStore?.annotate(state.shownQuestion, state.answer, it) }
+                        }
                     }
                     is ResearchEvent.Thinking -> current.copy(
                         phase = ResearchPhase.Generating,
@@ -761,6 +802,7 @@ class ResearchViewModel(
             completion = ResearchCompletion.Complete,
             savedMillis = last.durationMs,
             metrics = last.metrics,
+            refinement = last.note,
             reopened = true,
         )
         return true

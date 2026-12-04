@@ -337,6 +337,17 @@ The person asking is offline, with no internet and maybe no phone signal. Never 
     }
 
     /**
+     * A list of places as a passage reader reads passages: the trained instructions, each listing under its number, then
+     * the question. Returns the prompt and how much of it is the fixed opening.
+     */
+    internal fun readerOverListings(question: String, listings: List<Evidence>): Pair<String, Int> {
+        val opening = READER_INSTRUCTIONS + "\n\nPASSAGES:\n"
+        val passages = listings.mapIndexed { index, item -> "[S${index + 1}] ${compactMetadata(item.title)}\n${item.text.trim()}" }
+            .joinToString("\n\n")
+        return opening + passages + "\n\nQUESTION: " + question.trim() to opening.length
+    }
+
+    /**
      * How many of the closest passages lead. On 183 questions of a broad sample (10 Nov 2026, blind graders reading the
      * passages), the reader's passages held the answer for 122 with three first and for 114 with the rules' choice alone.
      */

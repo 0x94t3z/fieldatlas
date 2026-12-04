@@ -391,6 +391,32 @@ internal fun BestMatchSoFar(evidence: Evidence, question: String = "", onOpen: (
     }
 }
 
+/**
+ * Under a list of places: the model's short reading of those listings, or the line saying it is being written. The
+ * list above came first and is the answer; this refines it, with each sentence cited to a listed place.
+ */
+@Composable
+internal fun ListingNoteCard(note: String?, refining: Boolean, sourceCount: Int, onCitation: (Int) -> Unit) {
+    if (note == null && !refining) return
+    val blocks = remember(note) { note?.let(::parseAnswerMarkdown).orEmpty() }
+    FieldAtlasCard(Modifier.fillMaxWidth(), contentPadding = 18.dp) {
+        Text("In short", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        if (note == null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.primaryContainer)
+                Text("The model is reading these listings to add a short answer.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            AnswerMarkdownRenderer(blocks = blocks, sourceCount = sourceCount, onCitation = onCitation, modifier = Modifier.fillMaxWidth())
+            Text("Written by the model from the listings above. Check a place before you go.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 private val LINE_WIDTHS = listOf(0.96f, 1f, 0.88f, 1f, 0.62f, 1f, 0.94f, 1f, 0.71f)
 private const val PARAGRAPH_BREAK = 5
 

@@ -365,4 +365,40 @@ class ResearchViewModelTest {
         assertTrue(edited.earlier.isEmpty())
         assertEquals(ResearchPhase.Idle, edited.phase)
     }
+
+    // The instant list is the finished answer; the reader's note arrives on that finished page and never blocks a question.
+    private class ListingReader(private val reply: Flow<String>) : InferenceGateway {
+        override val state = MutableStateFlow<InferenceState>(InferenceState.Ready)
+        override val readsPassages: Boolean get() = true
+        override suspend fun load(modelPath: String, systemPrompt: String) = Unit
+        override fun generate(prompt: String, maxTokens: Int, systemPrompt: String?, seed: Int, savedPrefixChars: Int): Flow<String> = reply
+        override suspend fun unload() = Unit
+    }
+    private val maxListing = Evidence("osm-place-n246008301", "osm-place-n246008301:0000", "Haparanda — Max", "https://www.openstreetmap.org/node/246008301",
+        "Destination: Haparanda\nCategory: Eat\nPlace: Max\nType: fast food\nVegan: vegan options\nCuisine: burger\n" +
+            "Latitude: 65.841009\nLongitude: 24.133401\nMap data snapshot: 2026-10-02 (© OpenStreetMap contributors)", -17.0)
+
+    @Test fun aPlaceListIsFinishedAtOnceAndGainsTheReadersNote() {
+        val viewModel = viewModel(Retriever { _, _, _ -> listOf(maxListing) }, ListingReader(kotlinx.coroutines.flow.flowOf("Max has vegan options [S1].")))
+        viewModel.updateQuestion("vegan restaurants in haparanda")
+        viewModel.submit()
+        val state = viewModel.uiState.value
+        assertEquals(ResearchPhase.Complete, state.phase)
+        assertTrue(state.answer, "**Max**" in state.answer)
+        assertFalse(state.refining)
+        assertEquals("Max has vegan options [S1].", state.refinement)
+    }
+
+    @Test fun aNoteStillBeingWrittenNeverHoldsUpTheNextQuestion() {
+        val viewModel = viewModel(Retriever { _, _, _ -> listOf(maxListing) }, ListingReader(flow { awaitCancellation() }))
+        viewModel.updateQuestion("vegan restaurants in haparanda")
+        viewModel.submit()
+        assertEquals(ResearchPhase.Complete, viewModel.uiState.value.phase)
+        assertTrue(viewModel.uiState.value.refining)
+        assertFalse("the page is finished, not running", viewModel.uiState.value.isRunning)
+        viewModel.updateQuestion("vegan restaurants in haparanda today")
+        viewModel.submit()
+        assertTrue("the next question ran", "**Max**" in viewModel.uiState.value.answer)
+        assertEquals("vegan restaurants in haparanda today", viewModel.uiState.value.question)
+    }
 }
