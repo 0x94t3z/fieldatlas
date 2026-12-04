@@ -5,13 +5,21 @@ Updated 5 December 2026. **Owner approved v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.4.1
 ## v1.5.0 release (5 December 2026)
 
 Published on 4 December 2026 at 21:24 UTC as [v1.5.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0),
-not a prerelease and marked latest, tag on `ddb7d85`, with `fieldatlas.apk` and `fieldatlas.apk.sha256` attached.
-The APK was built from `ddb7d85` with a clean working tree apart from the llama.cpp submodule, which was the pinned
-commit plus the committed patch and nothing else. Version 1.5.0 (33), 103,762,577 bytes, SHA-256
-`6eca4e645ae1a9e08dd2ed9e980dd5e6d8735536ab7f0814001f4e91cdffc1fc`, signed with the public release certificate
-(`131127512c99a625acd0dd4baf20e1c7cd240b0fd573449197070000e3d6b666`). It was hashed before upload, from the draft
-and again from its public link without signing in; all match. After publishing, `catalog-2.json` lists it as the
-app update.
+not a prerelease and marked latest, with `fieldatlas.apk` and `fieldatlas.apk.sha256` attached.
+
+The APK attached now is build 34, which replaced build 33 on 4 December 2026 at about 22:30 UTC. The tag was moved
+from `ddb7d85` to `fc11e74`, the commit build 34 was built from with a clean working tree apart from the llama.cpp
+submodule (the pinned commit plus the committed patch and nothing else). Build 34 adds one change: with no place
+collection installed, a request for places says so and names the collections to add (`c2572fc`), where build 33 asked
+the person to check the town's spelling. Version 1.5.0 (34), 103,763,041 bytes, SHA-256
+`c7ae5a6ed5854d17e71164722bbeb972eee5afe28f2d5e966b97995cbf9ddfa5`, signed with the public release certificate
+(`131127512c99a625acd0dd4baf20e1c7cd240b0fd573449197070000e3d6b666`); hashed before upload and from its public link,
+both match. `catalog-2.json` lists build 34 as the app update, so build 33 is offered it. Build 33 (103,762,577 bytes,
+SHA-256 `6eca4e645ae1a9e08dd2ed9e980dd5e6d8735536ab7f0814001f4e91cdffc1fc`, from `ddb7d85`) had been downloaded 12
+times by GitHub's count, some of them by the release checks; a copy of it no longer matches the checksum on the page.
+Build 34 was installed on the emulator over build 33 with its data kept and showed the new answer with the place
+collections and travel guides switched off; with travel guides on, the same question was answered from the guide's
+Eat section.
 
 Built from a tester's report of 3 and 4 December, in which a question about restaurants in a small town was still
 being answered after 73 minutes and Stop did nothing. Place questions, including ones that name a cuisine or a food,

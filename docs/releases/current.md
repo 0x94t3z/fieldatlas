@@ -13,7 +13,8 @@ Field Atlas answers questions on your Android phone without an internet connecti
   "where can I get falafel in Haparanda", "best pizza in Rome". About 100 foods and drinks are known by name; another
   food is looked up in the Encyclopedia.
 - **A plain answer when nothing is listed.** Where no saved listing matches, the answer says so and shows the town's
-  places to eat, instead of a model's guess.
+  places to eat, instead of a model's guess. With no place collection on the phone, it says that and names the
+  collections to add.
 - **"In short", after the list.** With the reader model, a short note is written under a list of places once the list
   is on screen. Every sentence of it is checked against the listing of the place it names: its numbers, its address,
   its street, and "vegan" for the place itself only where the listing says fully vegan. A sentence that fails is
