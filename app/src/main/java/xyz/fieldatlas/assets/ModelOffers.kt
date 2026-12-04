@@ -164,8 +164,8 @@ object ModelOffers {
      * Qwen3.5 2B, and was graded 8.1 to 8.2 of 10 against 5.1 to 5.5 in the blind reads. On 30 app questions on the Mac
      * (4 Dec 2026) it answered about twice as fast and replaced quote dumps and unverified explanations with cited
      * answers; where no passage answers it says so instead of answering from memory. The default from 1.4.12 (owner's
-     * decision, 4 Dec 2026): smaller models that read the sources were the ask of the 3 Dec feedback. The bounty's results
-     * promise a 6 GB phone measurement before a release ships it.
+     * decision, 4 Dec 2026): smaller models that read the sources were the ask of the 3 Dec feedback. Checked in the app
+     * on an emulator (downloaded, verified, cited answers in 15 to 19 s); not yet timed on a phone.
      */
     val recommended = ModelOffer(
         id = "fieldatlas-reader-qwen3.5-2b-q4-k-m",

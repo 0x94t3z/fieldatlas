@@ -4,7 +4,7 @@
   "id": "fieldatlas-reader-qwen3.5-2b-q4-k-m",
   "license": "Apache-2.0",
   "llamaCppCommit": "60081bb2b5b3294165a4d67c5cbeebe74c868014",
-  "profile": "Reader: answers from the numbered passages of tools/evaluation/reader_bench.py's prompt and cites them, thinking off; qwen35 architecture loads at the pinned commit (judged on it, 6 Nov 2026); 1.31 GB artifact - default from the next version; validate speed and memory on the target 6 GB phone before that release",
+  "profile": "Reader: answers from the numbered passages of tools/evaluation/reader_bench.py's prompt and cites them, thinking off; qwen35 architecture loads at the pinned commit (judged on it, 6 Nov 2026); 1.31 GB artifact - default from the next version, after an in-app emulator check (4 Dec 2026); not yet timed on a phone",
   "quantizer": "Q4_K_M artifact published by lufiaq; expected upstream SHA-256 42052067f9d2512d1a1df72a2f66b0a15fb6038d612d3cc2e2daf5728f16541b",
   "sourceUrls": [
     "https://huggingface.co/Qwen/Qwen3.5-2B",

@@ -56,8 +56,8 @@ plainly when they do not answer. It won the reader bounty (poidh #45, claim 401)
 - Expected GGUF SHA-256: `42052067f9d2512d1a1df72a2f66b0a15fb6038d612d3cc2e2daf5728f16541b`
 - Runtime: llama.cpp commit `60081bb2b5b3294165a4d67c5cbeebe74c868014`, the version it was judged on
 
-It answers only from the saved passages: where none answers, it says so rather than answering from memory. It is
-measured on a 6 GB phone before the release that makes it the default. The exact sources are in
+It answers only from the saved passages: where none answers, it says so rather than answering from memory. It was
+tested inside the app on an emulator before it became the default. The exact sources are in
 [`models/compact-fieldatlas-reader-2b.example.json`](models/compact-fieldatlas-reader-2b.example.json).
 
 ## Gemma 4 E2B, tried and not offered
