@@ -41,7 +41,11 @@ class PlaceCardsTest {
         val question = "best vegan restaurants in Berlin"
         val answer = VenueLookup.answer(question, listOf(grill, daizu))!!
         val (lead, notes) = placeIntroParts(placeIntroText(answer.answer))
-        assertEquals("**2 vegan restaurants** in Berlin, fully vegan first.", placeBestLead(lead, notes, question, 2))
+        assertEquals("**2 restaurants with vegan options** in Berlin, fully vegan first.", placeBestLead(lead, notes, question, 2))
+        // A burger bar the map tags with vegan options is not "1 vegan restaurant" (Haparanda, 4 Dec 2026).
+        assertEquals("**1 restaurant with vegan options** in Haparanda.", placeCityLead(
+            "OpenStreetMap lists these places in Haparanda as fully vegan or serving vegan options (map data as of 2026-10-02):",
+            null, "vegan restaurants in haparanda", 1))
         val steps = placeOrderSteps(lead)!!
         assertEquals("Fully vegan places first", steps.first())
         assertEquals("Independent places before chains", steps.last())

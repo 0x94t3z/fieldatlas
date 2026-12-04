@@ -356,7 +356,7 @@ internal fun placeBestLead(lead: String, notes: String?, question: String, count
     val counted = xyz.fieldatlas.research.VenueLookup.placeCount(question, count)
         ?: "$count ${if (count == 1) "place" else noun.takeIf { it.endsWith("s") } ?: "places"}"
     val vegan = "fully vegan or serving vegan options" in notes
-    val shown = if (vegan) counted.replaceFirst(" ", " vegan ") else counted
+    val shown = if (vegan) veganCounted(counted) else counted
     val order = if (steps.first().startsWith("Fully vegan")) ", fully vegan first." else "."
     return "**$shown** in $city$order"
 }
@@ -372,9 +372,15 @@ internal fun placeCityLead(lead: String, notes: String?, question: String, count
     val listed = listedLead.matchEntire(lead.trim()) ?: return null
     val (noun, city) = listed.destructured
     val counted = xyz.fieldatlas.research.VenueLookup.placeCount(question, count) ?: "$count ${if (count == 1) "place" else noun}"
-    val shown = if ("fully vegan or serving vegan options" in lead) counted.replaceFirst(" ", " vegan ") else counted
+    val shown = if ("fully vegan or serving vegan options" in lead) veganCounted(counted) else counted
     return "**$shown** in $city."
 }
+
+/**
+ * A count of places the map tags as vegan: "6 restaurants with vegan options". Most serve vegan dishes beside others, and
+ * "1 vegan restaurant" said so of a burger bar in Haparanda (4 Dec 2026); a fully vegan one says so on its own line.
+ */
+private fun veganCounted(counted: String): String = "$counted with vegan options"
 
 /** The reasons for a "best" order, one step each: "Fully vegan places first", "Independent places before chains". */
 internal fun placeOrderSteps(lead: String): List<String>? = bestOrderLead.matchEntire(lead.trim())?.groupValues?.get(1)
