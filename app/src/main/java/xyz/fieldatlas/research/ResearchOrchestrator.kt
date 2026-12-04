@@ -93,6 +93,10 @@ class ResearchOrchestrator(
     private val _vectorMatches = MutableStateFlow(0)
     val vectorMatches: StateFlow<Int> = _vectorMatches
 
+    /** Tokens of the note the reader is writing under a list of places, for its progress bar; 0 before it writes. */
+    private val _noteTokens = MutableStateFlow(0)
+    val noteTokens: StateFlow<Int> = _noteTokens
+
     /** A model load the run is waiting for, so the screen can show its progress; null when nothing waits for one. */
     val modelLoad: StateFlow<xyz.fieldatlas.inference.ModelLoad?> =
         (inference as? xyz.fieldatlas.inference.OnDemandInference)?.loading ?: MutableStateFlow(null)
@@ -1951,10 +1955,14 @@ class ResearchOrchestrator(
     private suspend fun listingNote(question: String, listings: List<Evidence>): String? {
         val (prompt, opening) = PromptBuilder.readerOverListings(question, listings)
         val written = StringBuilder()
+        _noteTokens.value = 0
         // The list above is the answer; a note that could not be written, or not in reasonable time, is simply not shown.
         val finished = withTimeoutOrNull(minOf(answerWaitMillis, SlowModelAnswer.NOTE_MILLIS)) {
             try {
-                inference.readPassages(prompt, ListingNote.MAX_TOKENS, PromptBuilder.READER_SYSTEM, opening).collect { written.append(it) }
+                inference.readPassages(prompt, ListingNote.MAX_TOKENS, PromptBuilder.READER_SYSTEM, opening).collect {
+                    written.append(it)
+                    _noteTokens.value += 1
+                }
                 true
             } catch (error: CancellationException) {
                 throw error

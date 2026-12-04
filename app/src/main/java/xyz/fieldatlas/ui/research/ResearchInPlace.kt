@@ -396,7 +396,8 @@ internal fun BestMatchSoFar(evidence: Evidence, question: String = "", onOpen: (
  * list above came first and is the answer; this refines it, with each sentence cited to a listed place.
  */
 @Composable
-internal fun ListingNoteCard(note: String?, refining: Boolean, sourceCount: Int, onCitation: (Int) -> Unit, nothingToAdd: Boolean = false) {
+internal fun ListingNoteCard(note: String?, refining: Boolean, sourceCount: Int, onCitation: (Int) -> Unit, nothingToAdd: Boolean = false,
+    loading: Boolean = false, promptRead: Pair<Int, Int>? = null, written: Int = 0) {
     if (note == null && !refining && !nothingToAdd) return
     val blocks = remember(note) { note?.let(::parseAnswerMarkdown).orEmpty() }
     FieldAtlasCard(Modifier.fillMaxWidth(), contentPadding = 18.dp) {
@@ -405,13 +406,20 @@ internal fun ListingNoteCard(note: String?, refining: Boolean, sourceCount: Int,
             Text("Nothing to add from these listings.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } else if (note == null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.primaryContainer)
-                Text("The model is reading these listings to add a short answer.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            // How far the model's read has come (asked for on 3 Dec 2026): a bar that fills as it reads the listings and
+            // writes, not a spinner. A model still loading has nothing to measure yet.
+            val share by animateFloatAsState(listingNoteProgress(promptRead, written), animationSpec = tween(if (stillMotion()) 0 else 500),
+                label = "Note")
+            Text(when {
+                loading -> "Loading the model to read these listings."
+                written > 0 -> "The model is writing a short answer from these listings."
+                else -> "The model is reading these listings to add a short answer."
+            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.primaryContainer)
+            else androidx.compose.material3.LinearProgressIndicator(progress = { share }, modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.primaryContainer)
         } else {
             AnswerMarkdownRenderer(blocks = blocks, sourceCount = sourceCount, onCitation = onCitation, modifier = Modifier.fillMaxWidth())
             Text("Written by the model from the listings above. Check a place before you go.",
@@ -419,6 +427,20 @@ internal fun ListingNoteCard(note: String?, refining: Boolean, sourceCount: Int,
         }
     }
 }
+
+/**
+ * How far the reader has come with its note on a list of places: reading the listings is most of the work, the few
+ * sentences it writes the rest. Never full: the note replaces the bar when it is done.
+ */
+internal fun listingNoteProgress(promptRead: Pair<Int, Int>?, written: Int): Float {
+    val read = if (written > 0) 1f else promptRead?.takeIf { it.second > 0 }?.let { (done, total) -> (done.toFloat() / total).coerceIn(0f, 1f) } ?: 0f
+    val wrote = (written.toFloat() / NOTE_TOKENS_EXPECTED).coerceIn(0f, 1f)
+    return (NOTE_READING_SHARE * read + (1f - NOTE_READING_SHARE) * wrote).coerceIn(0f, 0.97f)
+}
+
+/** A note is usually 60 to 100 tokens; reading six listings takes about three quarters of the time. */
+private const val NOTE_TOKENS_EXPECTED = 80
+private const val NOTE_READING_SHARE = 0.75f
 
 private val LINE_WIDTHS = listOf(0.96f, 1f, 0.88f, 1f, 0.62f, 1f, 0.94f, 1f, 0.71f)
 private const val PARAGRAPH_BREAK = 5

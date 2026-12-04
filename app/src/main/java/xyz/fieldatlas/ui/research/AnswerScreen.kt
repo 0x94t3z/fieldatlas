@@ -414,7 +414,8 @@ fun AnswerScreen(
                         PlaceCard(placeCards[index], openPreview, showDiet)
                     }
                     if (state.refining || state.refinement != null || state.nothingToAdd) item(key = "listingNote") {
-                        ListingNoteCard(state.refinement, state.refining, state.sources.size, openPreview, state.nothingToAdd)
+                        ListingNoteCard(state.refinement, state.refining, state.sources.size, openPreview, state.nothingToAdd,
+                            loading = state.modelLoad != null, promptRead = state.promptRead, written = state.noteWritten)
                     }
                     if (outro.isNotEmpty()) item {
                         val footnote = remember(state.answer) {

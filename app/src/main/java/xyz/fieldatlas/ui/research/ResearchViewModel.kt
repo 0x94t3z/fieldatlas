@@ -98,6 +98,8 @@ data class ResearchUiState(
     val refinement: String? = null,
     /** The model read the list and no sentence of its note passed the checks: said under the list, so the line that it was reading does not just vanish. */
     val nothingToAdd: Boolean = false,
+    /** Tokens of that note written so far, for its progress bar. */
+    val noteWritten: Int = 0,
     val tokensWritten: Int = 0,
     /** The model's draft is being checked against the sources before it is shown. */
     val checking: Boolean = false,
@@ -245,8 +247,11 @@ class ResearchViewModel(
         }
         scope.launch {
             orchestrator.modelLoad.collect { load ->
-                mutableUiState.update { state -> state.copy(modelLoad = load.takeIf { state.isRunning }) }
+                mutableUiState.update { state -> state.copy(modelLoad = load.takeIf { state.isRunning || state.refining }) }
             }
+        }
+        scope.launch {
+            orchestrator.noteTokens.collect { written -> mutableUiState.update { it.copy(noteWritten = written) } }
         }
         scope.launch {
             orchestrator.vectorMatches.collect { count ->
@@ -591,7 +596,8 @@ class ResearchViewModel(
                     // After Complete, on the finished list: the page is not a run again, it only gains a note.
                     is ResearchEvent.Refining -> {
                         self?.let { refiningJobs += it }
-                        if (current.phase == ResearchPhase.Complete) current.copy(refining = true) else current
+                        // What the engine last read belongs to an earlier answer: the note's bar starts empty.
+                        if (current.phase == ResearchPhase.Complete) current.copy(refining = true, promptRead = null, noteWritten = 0) else current
                     }
                     is ResearchEvent.Refined -> {
                         self?.let { refiningJobs -= it }
