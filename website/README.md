@@ -46,9 +46,11 @@ Import the existing repository into your Vercel account with these settings:
 - Output Directory: `dist`
 
 The checked-in `vercel.json` supplies the build/output settings and security
-headers. Its build command runs the release-link check above, so a page linking to a
-release that is not published, or an asset not uploaded, fails to build and is not deployed;
-the deployment already live stays. `build.mjs` copies an explicit allowlist of public files to `dist/`.
+headers. Its ignored build step runs the release-link check above first: when the page links to a
+release that is not published, or an asset not uploaded, Vercel skips the build (the deployment is
+canceled, not failed) and the deployment already live stays. This is what happens when main is
+pushed before a release is published; the next push after publishing deploys the page. The build
+command runs the same check again, so a link that breaks between the two still stops the build. `build.mjs` copies an explicit allowlist of public files to `dist/`.
 Tests, node_modules, private evidence, and Android files are not published.
 No environment variables, paid plan, or custom domain are required by this site.
 Do not deploy the repository root.
