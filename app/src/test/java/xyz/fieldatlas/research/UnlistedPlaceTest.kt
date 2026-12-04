@@ -55,4 +55,39 @@ class UnlistedPlaceTest {
         assertTrue(VenueLookup.onlyListings(listOf(minerva, max)))
         assertFalse(VenueLookup.onlyListings(listOf(max, section)))
     }
+
+    // "Or other specific food item": the phrasings that still ended with no answer on 4 Dec 2026.
+    @Test fun foodAskedForByNameIsAPlaceQuestion() {
+        for (question in listOf("where can i get falafel in haparanda", "best place for ramen in singapore",
+                "is there anywhere to get pancakes in haparanda", "where can i eat laksa in singapore",
+                "best pizza in rome", "somewhere for breakfast near Shibuya", "a place that sells ice cream in Lisbon")) {
+            assertTrue(question, VenueLookup.isPlaceLookup(question))
+            assertTrue(question, VenueLookup.asksForBusinesses(question))
+        }
+    }
+
+    @Test fun otherThingsToGetAreNotFoodByTheirName() {
+        for (question in listOf("where can i get a visa in thailand", "where can I buy a sim card in Tokyo", "how do I make pancakes",
+                "where did pizza originate in italy", "why do people eat late in Spain", "tea in china",
+                // No dish named: the guide's own words on eating there answer better than a list of listings.
+                "where to eat in Tromsø", "where can I eat in Lisbon")) {
+            assertFalse(question, VenueLookup.isPlaceLookup(question))
+        }
+        // What is asked for is still read, so the listings can say whether it is food.
+        assertEquals("sim card", VenueLookup.soughtThing("where can I buy a sim card in Tokyo"))
+        assertEquals("injera", VenueLookup.soughtThing("where can i get some injera in haparanda"))
+        assertEquals(null, VenueLookup.soughtThing("where can i get falafel in haparanda"))
+        assertEquals(null, VenueLookup.soughtThing("how does a heat pump work"))
+    }
+
+    @Test fun theArticleSaysWhetherAThingIsFood() {
+        val injera = Evidence("swp-9-0000", "swp-9-0000:0000", "Injera — Overview", "https://simple.wikipedia.org",
+            "Injera is a sour flatbread eaten in Ethiopia and Eritrea.", -1.0)
+        val sim = Evidence("swp-8-0000", "swp-8-0000:0000", "SIM card — Overview", "https://simple.wikipedia.org",
+            "A SIM card is a small card that holds a phone subscriber's identity.", -1.0)
+        assertTrue(VenueLookup.describesFood("injera", listOf(sim, injera)))
+        assertFalse(VenueLookup.describesFood("sim card", listOf(sim, injera)))
+        assertFalse("a place listing is no article", VenueLookup.describesFood("max", listOf(max)))
+        assertEquals("restaurants in Haparanda that serve injera", VenueLookup.servingQuestion("injera", "Haparanda"))
+    }
 }

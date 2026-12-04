@@ -223,7 +223,7 @@ object VenueLookup {
      */
     fun asksForBusinesses(question: String) = isLookup(question) &&
         (businessWords.containsMatchIn(question) || foodBar.containsMatchIn(question) || essential(question) != null ||
-            dietFood.containsMatchIn(question) || dishAsk.containsMatchIn(withoutCareMentions(question)))
+            dietFood.containsMatchIn(question) || seeksFood(withoutCareMentions(question)))
 
     /**
      * The answer to a request for businesses that no saved listing matches: said plainly, with the places to eat the
@@ -238,7 +238,7 @@ object VenueLookup {
             emptyList(),
         )
         val food = foodWords.containsMatchIn(question) || restaurantWords.containsMatchIn(question) ||
-            dietFood.containsMatchIn(question) || dishAsk.containsMatchIn(question) || veganWord.containsMatchIn(question)
+            dietFood.containsMatchIn(question) || seeksFood(question) || veganWord.containsMatchIn(question)
         // The listings' own spelling when they have it ("Haparanda"); lowercase input otherwise gets capitals.
         val town = eating.firstNotNullOfOrNull { item -> item.title.substringBefore(" — ", "").takeIf { it.equals(destination, ignoreCase = true) } }
             ?: destination.split(' ').joinToString(" ") { word -> word.replaceFirstChar(Char::uppercaseChar) }
@@ -287,14 +287,74 @@ object VenueLookup {
     /** General shop-opening rules belong to the destination guide, not arbitrary food listings. */
     private fun generalShopHours(question: String) = shopHours.containsMatchIn(question) && !asksSpecificPlaces.containsMatchIn(question)
 
-    // "Where can I get sushi in Haparanda?" asks for places by what they serve. Only with a place named after "in" or
-    // "near", so "which fish is used in sushi" stays a question about the dish.
-    private val dishAsk = Regex("(?i)\\b(?:where|somewhere|places?|spots?|restaurants?)\\b[^.?!]{0,40}\\b(?:get|eat|find|buy|have|try|serv\\w*)\\b" +
-        "[^.?!]{0,40}\\b(?:" + DISHES.keys.joinToString("|") + "|salads?|burgers?|sandwich(?:es)?|ice cream|coffee)\\b[^.?!]*\\b(?:in|near|around)\\s+\\p{L}")
+    // Things to eat and drink a traveller asks for by name, beside the dishes above: "where can I get falafel in
+    // Haparanda" and "is there anywhere to get pancakes" ended with no answer on 4 Dec 2026 because only two dozen
+    // dishes were known.
+    private val FOOD = (DISHES.keys + listOf(
+        "falafel", "pancakes?", "waffles?", "cr[eê]pes?", "noodles?", "sashimi", "laksa", "curries", "kebabs?", "shawarma", "hummus",
+        "burritos?", "nachos", "lasagne", "lasagna", "risotto", "steaks?", "burgers?", "hamburgers?", "hot ?dogs?", "fries",
+        "fish and chips", "seafood", "fish", "oysters?", "lobster", "shrimp", "prawns?", "crab", "barbecue", "bbq", "ribs", "chicken",
+        "wings", "duck", "lamb", "pork", "beef", "sausages?", "dim sum", "bao", "kimchi", "satay", "pad thai", "soup", "stew", "chowder",
+        "salads?", "sandwich(?:es)?", "wraps?", "bagels?", "omelettes?", "porridge", "breakfast", "brunch", "lunch", "dinner",
+        "desserts?", "cakes?", "pastr(?:y|ies)", "croissants?", "do(?:ugh)?nuts?", "cookies", "pies?", "ice cream", "gelato",
+        "frozen yogh?urt", "chocolate", "bread", "cheese", "coffee", "espresso", "tea", "bubble tea", "boba", "juice", "smoothies?",
+        "beer", "wine", "cocktails?", "whisk(?:e)?y", "sake", "street food", "local food", "snacks?",
+    )).joinToString("|")
+
+    // "Where can I get sushi in Haparanda?", "best place for ramen in Singapore", "is there anywhere to get pancakes in
+    // Haparanda": places asked for by what they serve. Only with a place named after "in" or "near", so "which fish is
+    // used in sushi" stays a question about the dish.
+    private val dishAsk = Regex("""(?i)\b(?:where|anywhere|somewhere|places?|spots?|restaurants?|caf[eé]s?|bars?|stalls?)\b[^.?!]{0,40}""" +
+        """\b(?:get|eat|find|buy|have|try|grab|order|serv\w*|sells?|selling|for)\b[^.?!]{0,40}\b(?:""" + FOOD +
+        """)\b[^.?!]*\b(?:in|near|around)\s+\p{L}""")
+    // "Where can I eat laksa in Singapore?": eating out, whatever the dish. A dish must be named: "where to eat in
+    // Tromsø" is answered better from the guide's own words on eating there than from a list of listings.
+    private val eatAsk = Regex("""(?i)\b(?:where|anywhere|somewhere)\b[^.?!]{0,30}\b(?:eat|dine on)\s+(?:(?:an?|some|the|good|proper|real|authentic|fresh)\s+)*""" +
+        """(?!(?:in|near|around|at|out|well|cheap\w*|late|tonight|today|now|here|there)\b)\p{L}[^.?!]*\b(?:in|near|around)\s+\p{L}""")
+    // "Best pizza in Rome", "good ramen near Shibuya": a dish judged in a place is asked of the places serving it.
+    private val bestDish = Regex("""(?i)^\s*(?:the\s+)?(?:best|good|great|nice|cheap|authentic)\s+(?:""" + FOOD +
+        """)\b[^.?!]*\b(?:in|near|around)\s+\p{L}""")
+
+    /** Whether [question] asks where something to eat or drink can be had in a named place. */
+    private fun seeksFood(question: String): Boolean =
+        dishAsk.containsMatchIn(question) || eatAsk.containsMatchIn(question) || bestDish.containsMatchIn(question)
+
+    // "Where can I get <anything> in <place>": the thing asked for, for a question that named no food the app knows.
+    private val looseSeek = Regex("""(?i)\b(?:where|anywhere|somewhere|places?|spots?)\b[^.?!]{0,40}\b(?:get|find|buy|have|try|grab|order)\s+""" +
+        """(?:(?:an?|some|the|good|decent|fresh|proper)\s+)*([\p{L}][\p{L}' -]{1,28}?)\s+(?:in|near|around)\s+\p{L}""")
+
+    /**
+     * What a "where can I get X in Y" question asks for ("injera"), when it is not a request the listings were already
+     * asked: null for any other question. Whether X is something to eat is not known from its name; its encyclopedia
+     * article says ([describesFood]).
+     */
+    fun soughtThing(question: String): String? {
+        val asked = withoutCareMentions(question)
+        if (isLookup(asked) || complexWords.containsMatchIn(asked)) return null
+        return looseSeek.find(asked)?.groupValues?.get(1)?.trim()?.takeIf { it.length >= 3 }
+    }
+
+    private val foodArticle = Regex("""(?i)\b(?:foods?|dish(?:es)?|cuisine|bread|flatbread|drinks?|beverages?|desserts?|snacks?|soups?|sauces?|stews?|""" +
+        """pastr(?:y|ies)|cakes?|noodles?|eaten|cooked|baked|fried|meals?)\b""")
+
+    /**
+     * Whether the saved article about [thing] ([overviews], found by its title) opens by describing something to eat or
+     * drink: then a town's restaurants answer for it. A place listing is no article, and an article about anything else
+     * (a SIM card, a visa) leaves the question to the passages.
+     */
+    fun describesFood(thing: String, overviews: List<Evidence>): Boolean = overviews.any { item ->
+        val subject = item.title.substringBefore(" — ").trim()
+        !isOsmPlace(item) && !isGuidePlace(item) &&
+            (subject.equals(thing, ignoreCase = true) || subject.equals(thing.removeSuffix("s"), ignoreCase = true)) &&
+            foodArticle.containsMatchIn(item.text.take(400))
+    }
+
+    /** [soughtThing] in [destination], asked the way the listings answer best: of its restaurants. */
+    fun servingQuestion(thing: String, destination: String): String = "restaurants in $destination that serve $thing"
 
     private fun isLookup(raw: String): Boolean {
         val question = withoutCareMentions(raw)
-        if (dishAsk.containsMatchIn(question) && !complexWords.containsMatchIn(question)) return true
+        if (seeksFood(question) && !complexWords.containsMatchIn(question)) return true
         return (venueWords.containsMatchIn(question) || essential(question) != null || dietFood.containsMatchIn(question)) &&
             (lookupWords.containsMatchIn(question) || askWords.containsMatchIn(question) || openNow.containsMatchIn(question) || barePlaceRequest.containsMatchIn(question) ||
                 dayAsk(question) != null ||

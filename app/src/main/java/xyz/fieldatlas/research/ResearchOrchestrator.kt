@@ -257,8 +257,9 @@ class ResearchOrchestrator(
             return arithmetic(question, calculation?.text, maxOutputTokens)
         }
         if (calculation == null) {
-            val core = researchCore(question, resultLimit, contextTokenBudget, maxOutputTokens, attachments, topic = topic,
+            val researched = researchCore(question, resultLimit, contextTokenBudget, maxOutputTokens, attachments, topic = topic,
                 libraryWithFiles = libraryWithFiles)
+            val core = if (attachments.isEmpty() && phrase == null && guide == null) withListedFood(question, researched) else researched
             val numbers = guide?.let { emergencyNumbers()?.let { book -> xyz.fieldatlas.emergency.EmergencyNumbers.line(question, book) } }
             // First aid no guide matched opens with the app's call line on every route (an answer, a refusal, the fallback):
             // on set 47 refusals and off-topic answers to "heavy bleeding at 32 weeks" never said to call.
@@ -309,6 +310,45 @@ class ResearchOrchestrator(
         return leading(calculation.text + "\n\n",
             researchCore(calculation.followUp, resultLimit, contextTokenBudget, maxOutputTokens, attachments, calculation.guideId,
                 libraryWithFiles = libraryWithFiles))
+    }
+
+    /**
+     * "Where can I get falafel in Haparanda?" names a food the app has no word for, so the run reads passages and can
+     * end with no answer (4 Dec 2026). The encyclopedia knows what is food: when its article on the thing describes
+     * something to eat or drink, the town's places to eat are shown with the note that none mentions it, instead of the
+     * dead end.
+     */
+    private fun withListedFood(question: String, core: Flow<ResearchEvent>): Flow<ResearchEvent> {
+        val thing = VenueLookup.soughtThing(question) ?: return core
+        return flow {
+            var shown = ""
+            core.collect { event ->
+                when (event) {
+                    is ResearchEvent.Lead -> shown = event.text
+                    is ResearchEvent.Token -> shown = if (event.replace) event.text else shown + event.text
+                    is ResearchEvent.Complete -> if (shown.trim() == CitedExplanation.GAP || shown.trim() == CitedExplanation.UNAVAILABLE) {
+                        listedFood(question, thing)?.let { venue ->
+                            emit(ResearchEvent.Sources(venue.sources))
+                            emit(ResearchEvent.Token(venue.answer, replace = true))
+                            emit(ResearchEvent.Complete(event.metrics.copy(generatedTokenCount = 0,
+                                citedSourceIds = venue.sources.indices.map { "S${it + 1}" }.toSet(), hasUnmappedCitation = false)))
+                            return@collect
+                        }
+                    }
+                    else -> Unit
+                }
+                emit(event)
+            }
+        }
+    }
+
+    /** The places to eat of the town [question] names, when the saved article on [thing] shows it is something places serve. */
+    private suspend fun listedFood(question: String, thing: String): VenueLookup.Result? {
+        val town = retriever.destinations(question).firstOrNull() ?: return null
+        if (!VenueLookup.describesFood(thing, retriever.titled(thing, listOf(SubjectLookup.SECTION), LISTED_FOOD_CANDIDATES))) return null
+        val eating = VenueLookup.eatingQuery(town).let { query -> retriever.searchForQuestion(query, query, LISTED_FOOD_CANDIDATES, placesOnly = true) { } }
+        val asked = VenueLookup.servingQuestion(thing, town)
+        return VenueLookup.answer(asked, eating) ?: VenueLookup.nothingListed(asked, town, eating)
     }
 
     /** The model works a self-contained sum from the question's own numbers, each step checked. */
@@ -1910,6 +1950,8 @@ class ResearchOrchestrator(
         const val MUSEUM_SLOTS = 3
         // A proposal's summary can run over two chunks, or come as a Simple Summary plus an Abstract.
         const val PROPOSAL_CANDIDATES = 8
+        /** Rows read for the article on a thing asked for, and for a town's places to eat. */
+        const val LISTED_FOOD_CANDIDATES = 24
         const val PROPOSAL_SLOTS = 2
         // The guide sections of the place a travel question names: the closest two of up to 30.
         const val TRAVEL_PLACES = 3
