@@ -1,6 +1,47 @@
 # Release audit
 
-Updated 26 November 2026. **Owner approved v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.4.1, v1.4.2, v1.4.3, v1.4.4, v1.4.5, v1.4.6, v1.4.7, v1.4.8, v1.4.9, v1.4.10 and v1.4.11 as public releases (not prereleases). That is a publication decision, not a claim that the quality gates below have passed.** Remaining quality and verification gaps below still apply. This is the single maintained readiness document. Historical release evidence remains in Git history and published release tags.
+Updated 5 December 2026. **Owner approved v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.4.1, v1.4.2, v1.4.3, v1.4.4, v1.4.5, v1.4.6, v1.4.7, v1.4.8, v1.4.9, v1.4.10, v1.4.11 and v1.5.0 as public releases (not prereleases). That is a publication decision, not a claim that the quality gates below have passed.** Remaining quality and verification gaps below still apply. This is the single maintained readiness document. Historical release evidence remains in Git history and published release tags.
+
+## v1.5.0 release (5 December 2026)
+
+Published on 4 December 2026 at 21:24 UTC as [v1.5.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0),
+not a prerelease and marked latest, tag on `ddb7d85`, with `fieldatlas.apk` and `fieldatlas.apk.sha256` attached.
+The APK was built from `ddb7d85` with a clean working tree apart from the llama.cpp submodule, which was the pinned
+commit plus the committed patch and nothing else. Version 1.5.0 (33), 103,762,577 bytes, SHA-256
+`6eca4e645ae1a9e08dd2ed9e980dd5e6d8735536ab7f0814001f4e91cdffc1fc`, signed with the public release certificate
+(`131127512c99a625acd0dd4baf20e1c7cd240b0fd573449197070000e3d6b666`). It was hashed before upload, from the draft
+and again from its public link without signing in; all match. After publishing, `catalog-2.json` lists it as the
+app update.
+
+Built from a tester's report of 3 and 4 December, in which a question about restaurants in a small town was still
+being answered after 73 minutes and Stop did nothing. Place questions, including ones that name a cuisine or a food,
+are answered from the saved listings without the model (`10e3b6a`, `313391b`); a reader model adds a short note
+after the list, each sentence checked against the listing of the place it names (`0434098`, `e415224`, `1673c90`,
+`4d6555e`). Stop and the no-progress guard are heard inside each native decode step (`598b42b`). A run with no word
+of its answer after 5 minutes is stopped and shows the closest passage; one still writing after 15 minutes keeps
+what it wrote, marked unfinished (`47bc976`). The model loads when a question needs it; sources shown while
+working open the passage; a phone still on Gemma 4 26B moves to an offered model it has (`10e3b6a`). The reader
+bounty's winner is recommended on every phone (`10e3b6a`, `55ea0ec`). New collection: Mathematics: Elementary algebra
+(`018ba52`); textbook passages are kept out of answers to questions that are not about maths (`737bbab`).
+
+What was reviewed and cut before release: the reader's notes were read against their listings on 36 place
+questions in three runs. The first reading found a restaurant given its neighbour's address, a place with vegan
+options called a vegan restaurant, a misspelled street and two broken fragments; the checks were tightened until
+none of the 71 notes shown had such a mistake. A food rule that made "where to eat in Tromsø" a listing lookup was
+narrowed. The published Qwen3.5 0.8B was measured on the sealed reader set (22.1% correct against 86.8%) and is not
+offered. The app's copy rules caught two progress labels using a banned word; they were reworded.
+
+Known limits: not tested on a real phone; the reader has not been timed on one, and the 5 and 15 minute limits were
+seen only with shortened limits in a test build. No model too large for its phone was run, so the fixes for Stop and
+the 73-minute answer are shown by tests and on the emulator. Places are found by words and tags, not by meaning.
+1.4.11 has no update check, so its users update by downloading the APK.
+
+Before building: the JVM unit tests (1,912, 56 skipped) and lint passed. The offline packaging audit, native alignment
+and `zipalign -c -P 16 4` passed on the exact APK, which was installed on the 12 GB Android emulator over 1.4.11 with
+its data kept: place questions answered in about a second with checked notes, Stop ended a run in about a second,
+the new collection downloaded from its hosted file and was cited in an answer. The desktop harness gave the same 64
+answers before and after the time limit. The Python suites passed: scripts (78), packtool (12), benchmarks (10) and
+tools (365, 15 skipped); the website tests (65) passed.
 
 ## v1.4.11 release (26 November 2026)
 
