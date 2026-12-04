@@ -154,6 +154,8 @@ object AnswerText {
                 if (number != null && number in sourceRange) "[S$number]" else ""
             }
             .replace(placeholderPattern, "")
+            // The same source cited twice in a row ("[S3][S3]", seen from the reader on 4 Dec 2026) is one citation.
+            .replace(Regex("(\\[S(\\d+)])(?:\\s*,?\\s*\\[S\\2])+"), "$1")
             .replace(Regex("(?:,\\s*)+(?=[.!?])"), "")
             .replace(Regex("[ \\t]+(?=[.,;:])"), "")
             // Collapse runs inside a line only: leading spaces mark a nested list item.

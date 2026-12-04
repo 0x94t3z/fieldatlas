@@ -428,25 +428,27 @@ private fun ResearchAction(
     when (inferenceState) {
         // A model busy with an answer kept off the screen still takes a question: it waits its turn, and the home's
         // "Still answering" row shows the other one. The old progress card that stood here is gone (24 Oct).
-        InferenceState.Ready, InferenceState.Generating -> FieldAtlasPrimaryButton(
-            text = "Start research",
-            onClick = onSubmit,
-            enabled = state.canSubmit,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-            leadingIcon = FieldAtlasIcons.ResearchSparkles,
-            leadingIconSize = 26.dp,
-        )
-        InferenceState.Loading -> FieldAtlasCard(Modifier.fillMaxWidth()) {
-            Text("Loading your saved model")
-            LinearProgressIndicator(Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primaryContainer)
+        // A model still loading, or not loaded, takes one too: the search answers at once and the model is loaded
+        // when the answer needs it (OnDemandInference). A place question waited 8 minutes for a load on 3 Dec.
+        InferenceState.Ready, InferenceState.Generating, InferenceState.Loading, InferenceState.Idle -> Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FieldAtlasPrimaryButton(
+                text = "Start research",
+                onClick = onSubmit,
+                enabled = state.canSubmit,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                leadingIcon = FieldAtlasIcons.ResearchSparkles,
+                leadingIconSize = 26.dp,
+            )
+            if (inferenceState == InferenceState.Loading) {
+                Text("Loading your saved model. What the search finds shows straight away.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LinearProgressIndicator(Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primaryContainer)
+            }
         }
-        InferenceState.Idle -> FieldAtlasPrimaryButton(
-            text = "Prepare for research",
-            onClick = onPrepareModel,
-            modifier = Modifier.fillMaxWidth(),
-        )
         is InferenceState.Failed -> FieldAtlasPrimaryButton(
             text = "Try preparing again",
             onClick = onPrepareModel,

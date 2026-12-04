@@ -30,6 +30,11 @@ sealed interface ResearchEvent {
      * aside and the next answer starts from reading again.
      */
     data class Drafting(val tokens: Int, val checking: Boolean = false) : ResearchEvent
+    /**
+     * A model that reasons before it answers has spent [tokens] of its [budget] thinking: progress for the screen, whose
+     * answer stays empty until the reasoning ends. Without it the screen stood still for as long as the model thought.
+     */
+    data class Thinking(val tokens: Int, val budget: Int) : ResearchEvent
     data class Complete(val metrics: ResearchMetrics) : ResearchEvent
     data class InsufficientEvidence(val reason: String) : ResearchEvent
     data class Failed(val message: String) : ResearchEvent

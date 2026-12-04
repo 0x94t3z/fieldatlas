@@ -84,6 +84,10 @@ class ResearchOrchestrator(
     private val _vectorMatches = MutableStateFlow(0)
     val vectorMatches: StateFlow<Int> = _vectorMatches
 
+    /** A model load the run is waiting for, so the screen can show its progress; null when nothing waits for one. */
+    val modelLoad: StateFlow<xyz.fieldatlas.inference.ModelLoad?> =
+        (inference as? xyz.fieldatlas.inference.OnDemandInference)?.loading ?: MutableStateFlow(null)
+
     private val activeRun = AtomicBoolean(false)
 
     /**
@@ -710,7 +714,10 @@ class ResearchOrchestrator(
             // synonyms. This removes the two 96-token planning turns that dominated phone time.
             var keywords = emptyList<String>()
             // With close passages in hand the reader has something to read: no model turn is spent on finding synonyms.
+            // A request for businesses is answered from listings or not at all (VenueLookup.nothingListed): new search
+            // words would cost a model load and turn for nothing.
             if (attachments.isEmpty() && evidence.isEmpty() && closest.isEmpty() && phraseAsk == null && technicalFocus == null && retriever.hasEligiblePacks(question) &&
+                !VenueLookup.asksForBusinesses(question) &&
                 !EvidenceRelevance.isShortCausalQuestion(question) &&
                 !EvidenceRelevance.missingRequestedIdentifier(question, evidence) &&
                 !EvidenceRelevance.missingNamedMechanism(question, evidence)) {
@@ -1064,20 +1071,12 @@ class ResearchOrchestrator(
             // The follow-up's earlier passages keep the front slots, ahead of subject overviews added above.
             if (includeLibrary && !placesOnly) evidence = TopicEvidence.lead(evidence, topic, carriedAhead)
             val retrievalFinishedAt = monotonicMillis()
-            (if (attachments.isEmpty()) VenueLookup.answer(question, evidence) else null)?.let { venue ->
-                emit(ResearchEvent.Sources(venue.sources))
-                val answerAt = monotonicMillis()
-                emit(ResearchEvent.Token(venue.answer))
-                emit(ResearchEvent.Complete(
-                    ResearchMetrics(
-                        retrievalMillis = elapsed(startedAt, retrievalFinishedAt),
-                        timeToFirstTokenMillis = elapsed(startedAt, answerAt),
-                        totalMillis = elapsed(startedAt, monotonicMillis()),
-                        generatedTokenCount = 0,
-                        citedSourceIds = venue.sources.indices.map { "S${it + 1}" }.toSet(),
-                        hasUnmappedCitation = false,
-                    ),
-                ))
+            // No listing matched a request for businesses: which exist and open changes, so the model's memory is no
+            // answer. The run says so plainly and shows the places to eat the town's listings do name.
+            val listed = if (attachments.isEmpty()) VenueLookup.answer(question, evidence) else null
+            if (listed != null || attachments.isEmpty() && includeLibrary && VenueLookup.asksForBusinesses(question) &&
+                VenueLookup.onlyListings(evidence)) {
+                emitAll(listingEvents(listed, question, destinations, candidateLimit, startedAt, retrievalFinishedAt))
                 return@flow
             }
             // Nothing passed the relevance gate and no subject was found ("why is measles coming back"): an article named
@@ -1248,8 +1247,11 @@ class ResearchOrchestrator(
                     if (firstAt == null) firstAt = monotonicMillis()
                     tokens++
                     written.append(token)
-                    emit(ResearchEvent.Token(AnswerText.mixed(AnswerChecks.removeDoses(
-                        AnswerChecks.removeOnlineAdvice(written.toString(), question), question, emptyList()), emptyList()), replace = true))
+                    val shownSoFar = AnswerText.mixed(AnswerChecks.removeDoses(
+                        AnswerChecks.removeOnlineAdvice(written.toString(), question), question, emptyList()), emptyList())
+                    // Its reasoning is never shown; how far through it the model is, is.
+                    emit(if (thinking > 0 && shownSoFar.isBlank()) ResearchEvent.Thinking(tokens, thinking)
+                        else ResearchEvent.Token(shownSoFar, replace = true))
                 }
                 write(if (thinking > 0) inference.think(first.prompt, outputBudget + thinking, savedPrefixChars = first.savedPrefixChars)
                     else inference.generate(first.prompt, outputBudget, savedPrefixChars = first.savedPrefixChars))
@@ -1786,6 +1788,33 @@ class ResearchOrchestrator(
      * The places a question asks for around a landmark it names, nearest first, or null when it names none, no saved
      * listing gives the landmark a position, or nothing is mapped around it: the city lookup then answers as before.
      */
+    /** A listing answer the app wrote itself: its sources, the answer whole, and its timings (no model turn). */
+    private fun listingEvents(listed: VenueLookup.Result?, question: String, destinations: List<String>, limit: Int,
+                              startedAt: Long, retrievalFinishedAt: Long): Flow<ResearchEvent> = flow {
+        val venue = listed ?: unlistedBusinesses(question, destinations, limit)
+        emit(ResearchEvent.Sources(venue.sources))
+        val answerAt = monotonicMillis()
+        emit(ResearchEvent.Token(venue.answer))
+        emit(ResearchEvent.Complete(
+            ResearchMetrics(
+                retrievalMillis = elapsed(startedAt, retrievalFinishedAt),
+                timeToFirstTokenMillis = elapsed(startedAt, answerAt),
+                totalMillis = elapsed(startedAt, monotonicMillis()),
+                generatedTokenCount = 0,
+                citedSourceIds = venue.sources.indices.map { "S${it + 1}" }.toSet(),
+                hasUnmappedCitation = false,
+            ),
+        ))
+    }
+
+    /** [VenueLookup.nothingListed] for a request for businesses no listing matched. */
+    private suspend fun unlistedBusinesses(question: String, destinations: List<String>, limit: Int): VenueLookup.Result {
+        val town = destinations.firstOrNull()
+        val eating = town?.let { VenueLookup.eatingQuery(it) }
+            ?.let { query -> retriever.searchForQuestion(query, query, limit, placesOnly = true) { } }.orEmpty()
+        return VenueLookup.nothingListed(question, town, eating)
+    }
+
     private suspend fun landmarkAnswer(question: String): VenueLookup.Result? {
         val categories = VenueLookup.nearbyCategories(question)
         if (categories.isEmpty()) return null

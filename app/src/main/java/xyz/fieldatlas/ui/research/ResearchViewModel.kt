@@ -88,6 +88,10 @@ data class ResearchUiState(
     val retrievalVectorMatches: Int = 0,
     /** (tokensRead, tokensTotal) while the engine decodes the answer prompt; null otherwise. */
     val promptRead: Pair<Int, Int>? = null,
+    /** The model load this answer waits for, while it lasts; the search's own answer is already on screen. */
+    val modelLoad: xyz.fieldatlas.inference.ModelLoad? = null,
+    /** (tokens, budget) while a model that reasons first is thinking; null otherwise. */
+    val thinking: Pair<Int, Int>? = null,
     val tokensWritten: Int = 0,
     /** The model's draft is being checked against the sources before it is shown. */
     val checking: Boolean = false,
@@ -231,6 +235,11 @@ class ResearchViewModel(
                 mutableUiState.update { state ->
                     state.copy(retrievalProgress = fraction.coerceIn(0.0, 1.0))
                 }
+            }
+        }
+        scope.launch {
+            orchestrator.modelLoad.collect { load ->
+                mutableUiState.update { state -> state.copy(modelLoad = load.takeIf { state.isRunning }) }
             }
         }
         scope.launch {
@@ -545,8 +554,13 @@ class ResearchViewModel(
                             phase = ResearchPhase.Generating,
                             tokensWritten = current.tokensWritten + if (marker) 0 else 1,
                             checking = current.checking && marker,
+                            thinking = current.thinking.takeIf { marker },
                         )
                     }
+                    is ResearchEvent.Thinking -> current.copy(
+                        phase = ResearchPhase.Generating,
+                        thinking = event.tokens to event.budget,
+                    )
                     // Progress only: an unreviewed draft is never put on screen.
                     is ResearchEvent.Drafting -> current.copy(
                         phase = ResearchPhase.Generating,

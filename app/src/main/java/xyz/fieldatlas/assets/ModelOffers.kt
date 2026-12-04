@@ -69,8 +69,11 @@ data class ModelOffer(
 }
 
 object ModelOffers {
-    /** The default. The same pinned artifact as models/compact-qwen3.5-2b.example.json. */
-    val recommended = ModelOffer(
+    /**
+     * Qwen3.5 2B as published, from models/compact-qwen3.5-2b.example.json: the default until 1.4.11. Where the saved
+     * passages say too little it also answers from what it knows, marked unverified. Phones that have it keep it.
+     */
+    val compact = ModelOffer(
         id = "qwen3.5-2b-q4-k-m",
         version = "1.0.0",
         name = "Qwen3.5 2B",
@@ -79,10 +82,10 @@ object ModelOffers {
         bytes = 1_396_198_496L,
         sha256 = "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8",
         url = "https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/7d26695454df6de5fbcce2e58681e62dae06ce43/Qwen_Qwen3.5-2B-Q4_K_M.gguf",
-        description = "The default model. It answers from your saved passages, with citations, sooner, and runs on phones " +
-            "with 4 GB of memory.",
-        line = "Faster, smaller",
-        tradeOff = "Answers from your saved passages, with citations. Quicker.",
+        description = "Qwen3.5 2B as published. It answers from your saved passages, with citations, and where they say " +
+            "too little, from what it knows, marked as not checked. Runs on phones with 4 GB of memory.",
+        line = "Also answers from memory",
+        tradeOff = "Answers from your saved passages, and from memory where they say too little.",
     )
 
     /**
@@ -155,11 +158,37 @@ object ModelOffers {
     )
 
     /**
+     * Qwen3.5 2B fine-tuned to read: it answers from the numbered passages it is given, cites them, and says plainly when
+     * they do not answer, from models/compact-fieldatlas-reader-2b.example.json. The winner of the reader bounty (poidh
+     * #45, claim 401, trained by lufiaq): on the 68 sealed questions it answered 86.8% correctly against 36.8% for
+     * Qwen3.5 2B, and was graded 8.1 to 8.2 of 10 against 5.1 to 5.5 in the blind reads. On 30 app questions on the Mac
+     * (4 Dec 2026) it answered about twice as fast and replaced quote dumps and unverified explanations with cited
+     * answers; where no passage answers it says so instead of answering from memory. The default from 1.4.12 (owner's
+     * decision, 4 Dec 2026): smaller models that read the sources were the ask of the 3 Dec feedback. The bounty's results
+     * promise a 6 GB phone measurement before a release ships it.
+     */
+    val recommended = ModelOffer(
+        id = "fieldatlas-reader-qwen3.5-2b-q4-k-m",
+        version = "1.0.0",
+        name = "Qwen3.5 2B reader",
+        title = "Field Atlas reader — Qwen3.5 2B fine-tune, Q4_K_M",
+        license = "Apache-2.0",
+        bytes = 1_312_164_768L,
+        sha256 = "42052067f9d2512d1a1df72a2f66b0a15fb6038d612d3cc2e2daf5728f16541b",
+        url = "https://huggingface.co/lufiaq/fieldatlas-reader-qwen3.5-2b-gguf/resolve/79f01c4faf9b0a160e2ac902f9fd032324d3aba7/fieldatlas-reader-qwen3.5-2b-Q4_K_M.gguf",
+        description = "The default model: Qwen3.5 2B trained to answer from your saved passages. It cites them, says " +
+            "plainly when they do not answer instead of answering from memory, and runs on phones with 4 GB of memory.",
+        line = "Reads your sources, cites them",
+        tradeOff = "Answers only from your saved passages, with citations. Says so when they don't answer.",
+        readsPassages = true,
+    )
+
+    /**
      * Qwen3.5 2B everywhere, and the 4B on phones with the memory for it. Gemma 4 E2B was tried as a second choice;
      * asked 20 fresh questions in the app on a Redmi 13C and graded blind, it scored 3.75 of 10 against 4.65 for
      * Qwen3.5 2B, answering "the excerpts do not contain this" where Qwen explained.
      */
-    val offered = listOf(recommended, larger)
+    val offered = listOf(recommended, compact, larger)
 
     /** Every model the app recognises: the offered ones and [largest], which is no longer offered but may be on a phone. */
     val all = offered + largest
@@ -170,7 +199,13 @@ object ModelOffers {
      */
     fun forDevice(deviceMemoryBytes: Long): List<ModelOffer> =
         offered.filter { it.fits(deviceMemoryBytes) }
-            .sortedWith(compareByDescending<ModelOffer> { it.recommendedOn(deviceMemoryBytes) }.thenByDescending { it.bytes })
+            .sortedWith(compareByDescending<ModelOffer> { it.recommendedOn(deviceMemoryBytes) }.thenBy { PREFERENCE.indexOf(it) })
+
+    /** Best first among the models a phone is recommended: the 4B where it is quick enough, then the reader, then the 2B. */
+    private val PREFERENCE by lazy { listOf(larger, recommended, compact) }
+
+    /** The small models: a load that failed or ran out of memory falls back to one of these, and they load unguarded. */
+    val small: List<ModelOffer> by lazy { listOf(recommended, compact) }
 
     /** Said wherever a model that is slow on this phone can be chosen (setup, Library). */
     const val SLOW_ON_THIS_PHONE = "Slow on this phone's memory: answers take several minutes, and can take much longer " +

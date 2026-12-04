@@ -175,6 +175,8 @@ fun AnswerScreen(
 
     // An earlier answer's source opens in the same preview, from that answer's own passages.
     var earlierPreview by remember { mutableStateOf<Pair<List<Evidence>, Int>?>(null) }
+    // A passage opened while the answer is still being worked on, from the list as it stood when it was tapped.
+    var workingPreview by remember(state.startedAtNanos) { mutableStateOf<Pair<List<Evidence>, Int>?>(null) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val headerIndex = if (state.earlier.isEmpty()) 0 else 1
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -296,9 +298,11 @@ fun AnswerScreen(
                 if (running) {
                     // A follow-up shows how it is searched, with Edit, then the live status where its answer will appear.
                     item(key = "progress") { ResearchTrailStatus(state, typicalAnswerRange) }
-                    bestMatchSoFar(state)?.let { match -> item(key = "bestMatch") { BestMatchSoFar(match, state.question) } }
+                    bestMatchSoFar(state)?.let { match -> item(key = "bestMatch") {
+                        BestMatchSoFar(match, state.question, onOpen = { workingPreview = listOf(match) to 0 })
+                    } }
                     item(key = "forthcoming") { ForthcomingAnswer(state) }
-                    item(key = "sourcesSoFar") { SourcesSoFar(state) }
+                    item(key = "sourcesSoFar") { SourcesSoFar(state, onOpen = { index -> workingPreview = state.sources to index }) }
                 } else {
                 // No collection can support a sum worked from the question's own numbers, so none is suggested.
                 if (state.sources.isEmpty() && !isInputNotice && !noModelReply && !withheld && !workedFromQuestion) {
@@ -412,8 +416,11 @@ fun AnswerScreen(
                     if (outro.isNotEmpty()) item {
                         val footnote = remember(state.answer) {
                             val mapDate = placeMapDate(placeIntroText(state.answer))
-                            if (cityList && hospitalList) "OpenStreetMap${mapDate?.let { ", $it" } ?: ""}. Emergency departments as mapped; they can be out of date."
-                            else if (cityList) "OpenStreetMap${mapDate?.let { ", $it" } ?: ""}. Open or closed by this phone's clock; hours can be out of date."
+                            // Named for where the listed places come from: Haparanda's restaurants are Wikivoyage listings,
+                            // and the footnote said OpenStreetMap under them (3 Dec 2026).
+                            val origin = placeListOrigin(placeCards.map { state.sources.getOrNull(it.sourceIndex)?.documentId.orEmpty() })
+                            if (cityList && hospitalList) "$origin${mapDate?.let { ", $it" } ?: ""}. Emergency departments as mapped; they can be out of date."
+                            else if (cityList) "$origin${mapDate?.let { ", $it" } ?: ""}. Open or closed by this phone's clock; hours can be out of date."
                             else placeFootnote(outroText, mapDate)
                         }
                         val full = outroText.replace(PLACE_EMERGENCY_LINE, "").trim()
@@ -536,6 +543,12 @@ fun AnswerScreen(
             // under the button, and the reading scrolls to its own sentence.
             JumpToEndButton(listState, visible = !running && readingHere == null, modifier = Modifier.align(Alignment.BottomEnd)
                 .padding(end = 22.dp, bottom = 12.dp))
+            }
+            workingPreview?.let { (sources, index) ->
+                SourcePreviewSheet(sources = sources, index = index, cited = false,
+                    nextIndex = (index + 1).takeIf { it < sources.size },
+                    onDismiss = { workingPreview = null }, onOpenFull = null, onNext = { workingPreview = sources to it },
+                    beingRead = true)
             }
             earlierPreview?.let { (sources, index) ->
                 SourcePreviewSheet(sources = sources, index = index, cited = true, nextIndex = null,
@@ -832,3 +845,13 @@ private fun QuestionTitle(question: String) {
 }
 
 private const val TITLE_LINES = 3
+
+/** Where a list of places comes from, by its sources' ids: OpenStreetMap, Wikivoyage, or both. */
+internal fun placeListOrigin(documentIds: List<String>): String {
+    val osm = documentIds.count { it.startsWith("osm-") }
+    return when {
+        osm == documentIds.size -> "OpenStreetMap"
+        osm == 0 -> "Wikivoyage"
+        else -> "OpenStreetMap and Wikivoyage"
+    }
+}

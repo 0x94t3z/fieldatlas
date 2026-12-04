@@ -61,10 +61,10 @@ class BackgroundAssetDownloads(
         if (connectivity == null || connectivity.activeNetwork == null || connectivity.isActiveNetworkMetered) return
         when (kind) {
             AssetDownloadKind.MODEL.name -> {
-                // Versions before the optional larger model saved no id; theirs was the recommended one.
+                // Versions before the optional larger model saved no id; theirs was Qwen3.5 2B, the default then.
                 val id = preferences.getString(PENDING_MODEL, null)
                 // A download of a model no longer offered (Gemma 4 26B since 1.4.3) is dropped, not resumed.
-                val offer = if (id == null) ModelOffers.recommended else ModelOffers.offered.firstOrNull { it.id == id }
+                val offer = if (id == null) ModelOffers.compact else ModelOffers.offered.firstOrNull { it.id == id }
                 if (offer == null) clearPending() else startModel(offer, resume = true)
             }
             AssetDownloadKind.KNOWLEDGE.name -> {

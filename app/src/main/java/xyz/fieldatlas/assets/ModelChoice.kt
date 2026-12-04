@@ -17,17 +17,40 @@ fun chooseModel(
     deviceMemoryBytes: Long,
     unfinishedLoad: String?,
     offerFor: (String) -> ModelOffer? = ModelOffers::byId,
+    /** The person chose the model no longer offered again in Library, after the app had moved them off it. */
+    keepRetired: Boolean = false,
+    retired: (String) -> Boolean = ::isRetiredModel,
 ): ModelChoice {
     val selected = models.firstOrNull { it.active } ?: models.firstOrNull()
         ?: error("Install a verified model pack first")
+    // A model no longer offered stays selected after an update unless the app moves the phone off it: on 3 Dec 2026 a
+    // phone still answered with Gemma 4 26B, retired in 1.4.3, and a question ran for over an hour. The best offered
+    // model installed answers instead, and the note says how to go back.
+    if (retired(selected.id) && !keepRetired) {
+        val name = offerFor(selected.id)?.name ?: selected.title
+        // In the order setup offers this phone the models (ModelOffers.forDevice), best first.
+        val best = ModelOffers.forDevice(deviceMemoryBytes).map { it.id }
+        val replacement = models.filter { model -> !retired(model.id) && offerFor(model.id)?.fits(deviceMemoryBytes) == true }
+            .sortedBy { model -> best.indexOf(model.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+            .firstOrNull()
+        return if (replacement != null) ModelChoice(replacement,
+            "$name is no longer offered: on a phone it can take far too long to answer, so " +
+                "${offerFor(replacement.id)?.name ?: replacement.title} answers instead. Choose $name here to use it again.")
+        else ModelChoice(selected, "$name is no longer offered: on a phone it can take far too long to answer. " +
+            "Download ${ModelOffers.recommended.name} in Library for much faster answers.")
+    }
     val recommended = ModelOffers.recommended
     val offer = offerFor(selected.id)
     val tooLarge = offer != null && !offer.fits(deviceMemoryBytes)
-    val interrupted = selected.id != recommended.id && unfinishedLoad == modelLoadKey(selected)
+    val small = ModelOffers.small
+    val interrupted = small.none { it.id == selected.id } && unfinishedLoad == modelLoadKey(selected)
     if (!tooLarge && !interrupted) return ModelChoice(selected)
     val name = offer?.name ?: selected.title
-    val fallback = models.firstOrNull { it.id == recommended.id && it.version == recommended.version }
-        ?: models.firstOrNull { it.id == recommended.id }
+    // A small model answers instead: the reader, or Qwen3.5 2B on a phone set up before the reader was the default.
+    val fallback = small.firstNotNullOfOrNull { want ->
+        models.firstOrNull { it.id == want.id && it.version == want.version } ?: models.firstOrNull { it.id == want.id }
+    }
+    val fallbackName = fallback?.let { offerFor(it.id)?.name ?: it.title } ?: recommended.name
     if (fallback == null) {
         check(!tooLarge) {
             "$name needs a phone with ${offer?.minimumMemoryLabel} of memory or more. " +
@@ -39,9 +62,9 @@ fun chooseModel(
     }
     // The fallback becomes the selected model, so the note says how to go back: it stays in Library until a model is chosen.
     return ModelChoice(fallback, if (tooLarge) {
-        "$name needs a phone with ${offer?.minimumMemoryLabel} of memory or more, so ${recommended.name} answers instead."
+        "$name needs a phone with ${offer?.minimumMemoryLabel} of memory or more, so $fallbackName answers instead."
     } else {
-        "Field Atlas closed while loading $name last time, so ${recommended.name} answers instead. Choose $name here to try it again."
+        "Field Atlas closed while loading $name last time, so $fallbackName answers instead. Choose $name here to try it again."
     })
 }
 
@@ -60,3 +83,6 @@ fun takesOver(offer: ModelOffer, activeId: String?, deviceMemoryBytes: Long, off
     val active = offerFor(activeId) ?: return false
     return offer.bytes > active.bytes
 }
+
+/** A model the app recognises but no longer offers ([ModelOffers.largest], Gemma 4 26B since 1.4.3). */
+fun isRetiredModel(id: String): Boolean = ModelOffers.all.any { it.id == id } && ModelOffers.offered.none { it.id == id }

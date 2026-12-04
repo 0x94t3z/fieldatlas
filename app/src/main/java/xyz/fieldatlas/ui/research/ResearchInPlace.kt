@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -76,7 +78,7 @@ private val STAGE_ICONS = listOf(FieldAtlasIcons.Research, FieldAtlasIcons.Layer
 /** 0 searching, 1 reading the passages, 2 writing (and checking) the answer. */
 internal fun researchStage(state: ResearchUiState): Int = when {
     state.tokensWritten > 0 || state.checking -> 2
-    state.phase == ResearchPhase.Generating -> 1
+    state.phase == ResearchPhase.Generating || state.modelLoad != null || state.thinking != null -> 1
     else -> 0
 }
 
@@ -105,12 +107,22 @@ internal fun researchStatusTitle(state: ResearchUiState): String = if (state.wai
         // it, which took up to 20 s on the emulator with the bar already full.
         else if (state.preview != null) "Checking related articles"
         else "Searching your collections"
-    1 -> when (state.sources.size) {
+    1 -> if (state.modelLoad != null) "Loading the model" else if (state.thinking != null) "Thinking it through" else when (state.sources.size) {
         0 -> "Preparing the model"
         1 -> "Reading 1 passage"
         else -> "Reading ${state.sources.size} passages"
     }
     else -> if (state.checking) "Checking the answer" else "Writing the answer"
+}
+
+/**
+ * How far a model load has come, judged by how long the same model last took to load on this phone: its share (held
+ * short of the end, as a load can run long) and the seconds left. Null before the phone has loaded this model once.
+ */
+internal fun modelLoadProgress(load: xyz.fieldatlas.inference.ModelLoad, nowMillis: Long): Pair<Float, Long>? {
+    val expected = load.expectedMillis?.takeIf { it > 0 } ?: return null
+    val spent = (nowMillis - load.startedAtMillis).coerceAtLeast(0L)
+    return (spent.toFloat() / expected).coerceIn(0f, 0.95f) to ((expected - spent) / 1000).coerceAtLeast(0L)
 }
 
 /** Roughly how many words the model has written: three words to four tokens, in tens. */
@@ -163,13 +175,16 @@ private fun stillMotion(): Boolean {
 @Composable
 internal fun ResearchTrailStatus(state: ResearchUiState, typicalRange: LongRange?) {
     val estimate = rememberPrefillEstimate(state)
-    val readFraction = estimate?.fraction ?: state.promptRead?.takeIf { it.second > 0 }
+    var elapsedMillis by remember(state.clockStartNanos) { mutableLongStateOf(0L) }
+    // Read on every tick of the clock below, so the load's share moves with it.
+    val load = state.modelLoad?.let { modelLoadProgress(it, elapsedMillis.let { System.nanoTime() / 1_000_000L }) }
+    val thought = state.thinking?.let { (tokens, budget) -> (tokens.toFloat() / budget.coerceAtLeast(1)).coerceIn(0f, 0.95f) }
+    val readFraction = if (state.modelLoad != null) load?.first else thought ?: estimate?.fraction ?: state.promptRead?.takeIf { it.second > 0 }
         ?.let { (read, total) -> (read.toFloat() / total).coerceIn(0f, 1f) }
     val still = stillMotion()
     val position by animateFloatAsState(trailPosition(state, readFraction),
         animationSpec = tween(if (still) 0 else 700), label = "Trail")
     val stage = researchStage(state)
-    var elapsedMillis by remember(state.clockStartNanos) { mutableLongStateOf(0L) }
     LaunchedEffect(state.clockStartNanos) {
         val start = state.clockStartNanos ?: return@LaunchedEffect
         while (true) {
@@ -210,6 +225,8 @@ internal fun ResearchTrailStatus(state: ResearchUiState, typicalRange: LongRange
                 },
             )
             val right = when {
+                stage == 1 && state.modelLoad != null -> load?.second?.let(::formatTimeLeft)
+                stage == 1 && thought != null -> "${(thought * 100).toInt()}% of its thinking"
                 stage == 1 -> estimate?.secondsLeft?.let(::formatTimeLeft)
                 stage == 2 && !state.checking && state.tokensWritten > 0 -> wordsWritten(state.tokensWritten)
                     .takeIf { it >= 10 }?.let { "about $it words" }
@@ -352,11 +369,13 @@ internal fun bestMatchSoFar(state: ResearchUiState): Evidence? =
  * count or a date can be read at once), otherwise its opening sentences, and where it is saved.
  */
 @Composable
-internal fun BestMatchSoFar(evidence: Evidence, question: String = "") {
+internal fun BestMatchSoFar(evidence: Evidence, question: String = "", onOpen: (() -> Unit)? = null) {
     val shown = remember(evidence.chunkId) { xyz.fieldatlas.research.MathText.display(evidence.text) }
     val answer = remember(evidence.chunkId, question) { xyz.fieldatlas.research.AnswerSentence.pick(question, shown) }
     val excerpt = remember(evidence.chunkId) { passageExcerpt(shown) }
-    FieldAtlasCard(Modifier.fillMaxWidth(), contentPadding = 18.dp) {
+    // Tapped, it opens the passage whole: what the app is working from can be read while it works (3 Dec 2026).
+    FieldAtlasCard(Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable(onClickLabel = "Open this passage", onClick = onOpen) else Modifier),
+        contentPadding = 18.dp) {
         Text("Best match so far", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         Text(evidence.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight(650)),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -377,7 +396,7 @@ private const val PARAGRAPH_BREAK = 5
 
 /** The passages being read, as the source cards the answer will cite; before they are found, where they will be. */
 @Composable
-internal fun SourcesSoFar(state: ResearchUiState) {
+internal fun SourcesSoFar(state: ResearchUiState, onOpen: ((Int) -> Unit)? = null) {
     val stage = researchStage(state)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (stage == 1) "Being read" else "Sources", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight(650)))
@@ -385,7 +404,9 @@ internal fun SourcesSoFar(state: ResearchUiState) {
             Text(if (stage == 0) "Found passages appear here as the search finds them."
                 else "No saved passage matched this question.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else state.sources.take(SOURCE_ROWS).forEachIndexed { index, evidence -> SourceSoFarRow(index + 1, evidence) }
+        } else state.sources.take(SOURCE_ROWS).forEachIndexed { index, evidence ->
+            SourceSoFarRow(index + 1, evidence, onOpen?.let { open -> { open(index) } })
+        }
         if (stage > 0 && state.sources.size > SOURCE_ROWS) Text("and ${state.sources.size - SOURCE_ROWS} more",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -394,11 +415,13 @@ internal fun SourcesSoFar(state: ResearchUiState) {
 private const val SOURCE_ROWS = 5
 
 @Composable
-private fun SourceSoFarRow(number: Int, evidence: Evidence) {
+private fun SourceSoFarRow(number: Int, evidence: Evidence, onOpen: (() -> Unit)? = null) {
     val tile = if (androidx.compose.foundation.isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceVariant
         else xyz.fieldatlas.ui.theme.FieldAtlasColors.SageWash
     val presentation = xyz.fieldatlas.ui.sourcePresentation(evidence)
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface,
+    val shape = MaterialTheme.shapes.medium
+    Surface(Modifier.fillMaxWidth().clip(shape).then(if (onOpen != null) Modifier.clickable(onClickLabel = "Open source $number", onClick = onOpen) else Modifier),
+        shape = shape, color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -415,6 +438,7 @@ private fun SourceSoFarRow(number: Int, evidence: Evidence) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (onOpen != null) Icon(FieldAtlasIcons.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

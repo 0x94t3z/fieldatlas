@@ -185,4 +185,10 @@ class AnswerTextTest {
         assertEquals("**Short answer:** yes.\n\nMore.", AnswerText.withoutCallLine("**Short answer:** yes.\n\nMore."))
         assertEquals("", AnswerText.withoutCallLine(""))
     }
+
+    @Test fun theSameSourceCitedTwiceInARowIsOneCitation() {
+        assertEquals("Fluids cannot carry them [S3].", AnswerText.finalized("Fluids cannot carry them [S3][S3].", 3))
+        assertEquals("Faster [S1][S2].", AnswerText.finalized("Faster [S1][S2].", 3))
+        assertEquals("Slower [S2].", AnswerText.finalized("Slower [S2], [S2].", 3))
+    }
 }

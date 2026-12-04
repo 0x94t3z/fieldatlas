@@ -412,7 +412,7 @@ internal fun DownloadConfirmSheet(
         }
         SheetLine(Icons.Outlined.VerifiedUser, "Checked before use",
             xyz.fieldatlas.ui.presentation.downloadSourceDisclosure(sourceUrl).replace("\n", ". ") +
-                ". Every file must match its fingerprint." + (replaces?.let {
+                " Every file must match its fingerprint." + (replaces?.let {
                     " Your ${formatAssetBytes(it.installedBytes)} edition stays, switched off, until you remove it." } ?: ""))
         if (saved > 0) Text("${formatAssetBytes(saved)} is already saved; about ${formatAssetBytes(remaining)} remains.",
             style = MaterialTheme.typography.bodySmall, color = colors.primary)

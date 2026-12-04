@@ -13,9 +13,9 @@ A **model** is the large local file that lets Field Atlas generate answers: the 
 
 No model pack is bundled with the APK or attached to the public release. Version 1.2.0 can instead download the recommended pinned GGUF directly during setup, verify its exact size and SHA-256, and install it in app-private storage. From v1.4.2, a phone that cannot download can import the model's `.gguf` itself, downloaded on another device from the link below; building a `.fapack` is optional and needs a computer. Once installed, the model runs without internet; a knowledge pack is optional and adds inspectable local sources. The other model definitions below are alternatives for developers, not a claim that they all passed the full phone benchmark.
 
-## Recommended answer model
+## Qwen3.5 2B, the default until v1.4.11
 
-The current Field Atlas setup uses `Qwen_Qwen3.5-2B-Q4_K_M.gguf`, published by bartowski from `Qwen/Qwen3.5-2B`. The GGUF is pinned at revision `7d26695454df6de5fbcce2e58681e62dae06ce43`.
+Up to v1.4.11, Field Atlas setup uses `Qwen_Qwen3.5-2B-Q4_K_M.gguf`, published by bartowski from `Qwen/Qwen3.5-2B`. The GGUF is pinned at revision `7d26695454df6de5fbcce2e58681e62dae06ce43`.
 
 - Upstream model: `Qwen/Qwen3.5-2B`
 - License: Apache-2.0
@@ -41,6 +41,24 @@ printf '%s  %s\n' \
 Copy `build/packs/model/qwen3.5-2b-q4-k-m-1.0.0.fapack` to Android and import it through **Import a file** in setup or Library, which also accepts the pinned `.gguf` itself; or let setup download the model it offers.
 
 The builder downloads the pinned GGUF, rejects a hash mismatch, and stores it uncompressed in a deterministic pack. Model weights are not committed to Git. The exact upstream sources and runtime profile are in [`models/compact-qwen3.5-2b.example.json`](models/compact-qwen3.5-2b.example.json).
+
+## Field Atlas reader, the default from the next version
+
+From the next version, setup recommends `fieldatlas-reader-qwen3.5-2b-Q4_K_M.gguf`; Qwen3.5 2B stays offered in setup and Library, and phones that have it keep it. The reader is a
+fine-tune of `Qwen/Qwen3.5-2B` trained to answer from the numbered passages Field Atlas gives it, cite them, and say
+plainly when they do not answer. It won the reader bounty (poidh #45, claim 401); the judging and every score are in
+[`docs/fieldtest/reader/bounty-45-results.md`](docs/fieldtest/reader/bounty-45-results.md).
+
+- Publisher: lufiaq, pinned at revision `79f01c4faf9b0a160e2ac902f9fd032324d3aba7`
+- Upstream model: `Qwen/Qwen3.5-2B`
+- License: Apache-2.0
+- GGUF size: 1,312,164,768 bytes (about 1.31 GB)
+- Expected GGUF SHA-256: `42052067f9d2512d1a1df72a2f66b0a15fb6038d612d3cc2e2daf5728f16541b`
+- Runtime: llama.cpp commit `60081bb2b5b3294165a4d67c5cbeebe74c868014`, the version it was judged on
+
+It answers only from the saved passages: where none answers, it says so rather than answering from memory. It is
+measured on a 6 GB phone before the release that makes it the default. The exact sources are in
+[`models/compact-fieldatlas-reader-2b.example.json`](models/compact-fieldatlas-reader-2b.example.json).
 
 ## Gemma 4 E2B, tried and not offered
 

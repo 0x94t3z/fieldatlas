@@ -9,6 +9,7 @@ The app shows this list and the full licence texts it ships (Apache-2.0, llama.c
 | `vbuterin/fieldatlas` fork, branch `vector-search` (retrieval, history, voice, pack toolchain, Biology pack; see README Acknowledgements) | commits 337d334–769e85d, merged in 4967a49 | carries this repository's Apache-2.0 LICENSE | [vbuterin/fieldatlas](https://github.com/vbuterin/fieldatlas/tree/vector-search) |
 | `ggml-org/llama.cpp` | commit `60081bb2b5b3294165a4d67c5cbeebe74c868014` | MIT | [llama.cpp LICENSE](https://github.com/ggml-org/llama.cpp/blob/60081bb2b5b3294165a4d67c5cbeebe74c868014/LICENSE) |
 | `Qwen/Qwen3.5-2B` / bartowski GGUF | revisions pinned in `models/compact-qwen3.5-2b.example.json` | Apache-2.0 | [Qwen3.5-2B model card](https://huggingface.co/Qwen/Qwen3.5-2B) |
+| Field Atlas reader (lufiaq, Qwen3.5-2B fine-tune) GGUF | revision pinned in `models/compact-fieldatlas-reader-2b.example.json` | Apache-2.0 | [model card](https://huggingface.co/lufiaq/fieldatlas-reader-qwen3.5-2b-gguf) |
 | `Qwen/Qwen3.5-4B` / bartowski GGUF (offered in 1.4.0) | revisions pinned in `models/compact-qwen3.5-4b.example.json` | Apache-2.0 | [Qwen3.5-4B model card](https://huggingface.co/Qwen/Qwen3.5-4B) |
 | Vosk Android | `0.3.75` | Apache-2.0 | [Vosk API repository](https://github.com/alphacep/vosk-api) |
 | Vosk small English speech model | `vosk-model-small-en-us-0.15` | Apache-2.0 | [Vosk models](https://alphacephei.com/vosk/models) |

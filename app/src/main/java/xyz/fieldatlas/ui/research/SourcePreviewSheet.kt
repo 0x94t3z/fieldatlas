@@ -158,6 +158,8 @@ internal fun SourcePreviewSheet(
     onNext: (Int) -> Unit,
     /** The answer was written by the app from this text (a guide, a number, a listing), not by the model. */
     appWritten: Boolean = false,
+    /** Opened while the answer is still being worked on: nothing is cited yet, so it is a passage being read. */
+    beingRead: Boolean = false,
 ) {
     val evidence = sources.getOrNull(index) ?: return
     val place = placeSheetContent(evidence.text)
@@ -229,7 +231,8 @@ internal fun SourcePreviewSheet(
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     // A place in the answer's own list needs no "cited" pill; one only provided still says so.
                     if (place == null || !cited) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (cited) FieldAtlasStatusPill("Cited in this answer", StatusTone.Positive, icon = FieldAtlasIcons.Citation)
+                        if (beingRead) FieldAtlasStatusPill("Being read for this answer")
+                        else if (cited) FieldAtlasStatusPill("Cited in this answer", StatusTone.Positive, icon = FieldAtlasIcons.Citation)
                         else FieldAtlasStatusPill("Provided · not cited")
                     }
                     if (place != null) {
@@ -275,11 +278,14 @@ internal fun SourcePreviewSheet(
                         val shown = remember(evidence.chunkId) { xyz.fieldatlas.research.MathText.display(saved) }
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), shape = MaterialTheme.shapes.medium) {
                             // Plain text, never Markdown: saved passages cannot add links or citations.
+                            // With no full-source page to go to (an answer still being worked on), the sheet is the
+                            // passage's only view, so all of it is shown; the sheet scrolls.
                             Text(shown, Modifier.padding(16.dp), style = FieldAtlasReadingStyle,
-                                maxLines = 9, overflow = TextOverflow.Ellipsis)
+                                maxLines = if (onOpenFull == null) Int.MAX_VALUE else 9, overflow = TextOverflow.Ellipsis)
                         }
                         val kind = if (shown == saved) "Original saved text." else "Saved text, its formulas written out."
-                        Text(if (appWritten) "$kind The answer quotes it or is worked out from it on this phone."
+                        Text(if (beingRead) "$kind The answer is written from the passages being read."
+                            else if (appWritten) "$kind The answer quotes it or is worked out from it on this phone."
                             else "$kind The model's wording is not verified against it.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

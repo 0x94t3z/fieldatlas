@@ -43,19 +43,19 @@ class ModelChoiceTest {
     @Test fun aPhoneWithoutTheMemoryGetsTheRecommendedModelAndIsTold() {
         val choice = chooseModel(listOf(larger, compact), fourGb, null)
         assertSame(compact, choice.pack)
-        assertEquals("Larger model needs a phone with 6 GB of memory or more, so Qwen3.5 2B answers instead.", choice.notice)
+        assertEquals("Larger model needs a phone with 6 GB of memory or more, so Qwen3.5 2B reader answers instead.", choice.notice)
     }
 
     @Test fun withoutTheRecommendedModelTheReasonIsTheError() {
         val error = assertThrows(IllegalStateException::class.java) { chooseModel(listOf(larger), fourGb, null) }
         assertTrue(error.message!!, error.message!!.startsWith("Larger model needs a phone with 6 GB of memory or more."))
-        assertTrue(error.message!!, "Download Qwen3.5 2B in Library" in error.message!!)
+        assertTrue(error.message!!, "Download Qwen3.5 2B reader in Library" in error.message!!)
     }
 
     @Test fun aLoadTheAppDidNotSurviveFallsBackOnce() {
         val choice = chooseModel(listOf(compact, larger), eightGb, modelLoadKey(larger))
         assertSame(compact, choice.pack)
-        assertEquals("Field Atlas closed while loading Larger model last time, so Qwen3.5 2B answers instead. Choose Larger model here to try it again.", choice.notice)
+        assertEquals("Field Atlas closed while loading Larger model last time, so Qwen3.5 2B reader answers instead. Choose Larger model here to try it again.", choice.notice)
     }
 
     @Test fun anUnfinishedLoadOfAnotherModelOrVersionIsIgnored() {
@@ -103,5 +103,54 @@ class ModelChoiceTest {
         assertTrue(takesOver(ModelOffers.larger, null, sixGb))
         assertFalse(takesOver(ModelOffers.larger, ModelOffers.recommended.id, fourGb))
         assertFalse(takesOver(ModelOffers.larger, "imported-model", eightGb))
+    }
+
+    // Gemma 4 26B, retired in 1.4.3, stayed selected on a phone after updates (3 Dec 2026).
+    private val gemma = model(ModelOffers.largest.id, active = true)
+    private val fourB = model(ModelOffers.larger.id)
+
+    @Test fun aRetiredModelGivesWayToTheBestOfferedOneInstalled() {
+        val choice = chooseModel(listOf(gemma, compact, fourB), twelveGb, null, ::offerFor)
+        assertSame(fourB, choice.pack)
+        assertEquals("Gemma 4 26B is no longer offered: on a phone it can take far too long to answer, so " +
+            "${ModelOffers.larger.name} answers instead. Choose Gemma 4 26B here to use it again.", choice.notice)
+        assertSame("the 4B is not recommended on 6 GB: the 2B answers", compact,
+            chooseModel(listOf(gemma, compact, fourB), sixGb, null, ::offerFor).pack)
+    }
+
+    @Test fun aRetiredModelChosenAgainIsKept() {
+        val choice = chooseModel(listOf(gemma, compact), twelveGb, null, ::offerFor, keepRetired = true)
+        assertSame(gemma, choice.pack)
+        assertNull(choice.notice)
+    }
+
+    @Test fun aRetiredModelAloneStaysWithANoteToDownloadTheRecommendedOne() {
+        val choice = chooseModel(listOf(gemma), twelveGb, null, ::offerFor)
+        assertSame(gemma, choice.pack)
+        assertTrue(choice.notice!!, "Download ${ModelOffers.recommended.name} in Library" in choice.notice!!)
+    }
+
+    @Test fun onlyTheModelNoLongerOfferedIsRetired() {
+        assertTrue(isRetiredModel(ModelOffers.largest.id))
+        assertFalse(isRetiredModel(ModelOffers.recommended.id))
+        assertFalse(isRetiredModel(ModelOffers.larger.id))
+        assertFalse("an imported model is not retired", isRetiredModel("imported-own-model"))
+    }
+
+    // A phone set up before the reader was the default has Qwen3.5 2B: a failed larger load falls back to it.
+    @Test fun aPhoneWithTheEarlierDefaultFallsBackToIt() {
+        val earlier = model(ModelOffers.compact.id)
+        val choice = chooseModel(listOf(earlier, larger), eightGb, modelLoadKey(larger))
+        assertSame(earlier, choice.pack)
+        assertEquals("Field Atlas closed while loading Larger model last time, so Qwen3.5 2B answers instead. " +
+            "Choose Larger model here to try it again.", choice.notice)
+        assertEquals("a small model loads unguarded", earlier.id,
+            chooseModel(listOf(earlier.copy(active = true), larger.copy(active = false)), eightGb, modelLoadKey(earlier)).pack.id)
+    }
+
+    @Test fun aRetiredModelGivesWayToTheReaderOverTheEarlierDefault() {
+        val reader = model(ModelOffers.recommended.id)
+        val earlier = model(ModelOffers.compact.id)
+        assertSame(reader, chooseModel(listOf(gemma, earlier, reader), sixGb, null, ::offerFor).pack)
     }
 }

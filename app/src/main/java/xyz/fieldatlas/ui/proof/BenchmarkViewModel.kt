@@ -79,7 +79,7 @@ class BenchmarkViewModel(
                                 currentAnswer = AnswerText.visible(active?.answer?.toString().orEmpty()),
                             )
                         }
-                        is ResearchEvent.Drafting, is ResearchEvent.Preview -> Unit
+                        is ResearchEvent.Drafting, is ResearchEvent.Thinking, is ResearchEvent.Preview -> Unit
                         is ResearchEvent.Complete -> {
                             active?.metrics = event.metrics
                             finishActive(BenchmarkResultState.COMPLETE)

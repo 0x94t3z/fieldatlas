@@ -33,11 +33,11 @@ interface PrefillSpeed {
         }
 
         /**
-         * Where [modelId]'s rate is saved. The recommended model keeps the key it had before each
+         * Where [modelId]'s rate is saved. Qwen3.5 2B, the default before 1.4.12, keeps the key it had before each
          * model had its own, so an update does not forget what the phone has learned.
          */
         fun storageKey(modelId: String?): String =
-            if (modelId == null || modelId == xyz.fieldatlas.assets.ModelOffers.recommended.id) "prefill_tokens_per_second"
+            if (modelId == null || modelId == xyz.fieldatlas.assets.ModelOffers.compact.id) "prefill_tokens_per_second"
             else "prefill_tokens_per_second:$modelId"
 
         /** Blends a new measurement in, so one slow run (a hot phone) does not swing it alone. */

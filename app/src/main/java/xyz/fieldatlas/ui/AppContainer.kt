@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -169,6 +170,42 @@ class AppContainer(context: Context) {
     val packs: StateFlow<List<InstalledAsset>> = mutablePacks.asStateFlow()
     val inference: InferenceGateway = LlamaInferenceGateway(appContext)
 
+    // Model context lengths read from GGUF headers, by file, so a question asked before the load plans its prompt for
+    // the model it will get.
+    private val contextLengths = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** The model the next load will use and how it answers, read from its pack without loading it; null when none is installed. */
+    private fun nextModelProfile(): xyz.fieldatlas.inference.ModelProfile? {
+        val pack = runCatching {
+            xyz.fieldatlas.assets.chooseModel(packs.value.filter { it.type == PackType.MODEL }, deviceMemoryBytes,
+                modelPreferences.getString(UNFINISHED_LOAD, null), keepRetired = modelPreferences.getBoolean(KEEP_RETIRED, false)).pack
+        }.getOrNull() ?: return null
+        val file = java.io.File(pack.rootPath, "model.gguf")
+        val context = contextLengths.getOrPut(file.absolutePath) {
+            // Read once per file, from the research worker that asks: a header read of a few kilobytes.
+            runCatching {
+                kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                    file.inputStream().use { com.arm.aichat.gguf.GgufMetadataReader.create().readStructuredMetadata(it).dimensions?.contextLength }
+                }?.coerceIn(1, 8192)
+            }.getOrNull() ?: 2048
+        }
+        val offer = ModelOffers.byId(pack.id)
+        return xyz.fieldatlas.inference.ModelProfile(context, offer?.thinkingBudget ?: 0, offer?.knowledgeFirst ?: false,
+            offer?.writesFirstAid ?: false, offer?.readsPassages ?: false)
+    }
+
+    /** How long the selected model last took to load on this phone, for the progress shown while a question waits for it. */
+    private fun expectedLoadMillis(): Long? {
+        val pack = packs.value.firstOrNull { it.type == PackType.MODEL && it.active } ?: return null
+        return modelPreferences.getLong(LOAD_MILLIS_PREFIX + pack.id, -1L).takeIf { it > 0 }
+    }
+
+    /** The model as research uses it: loaded when a turn first needs it, so search answers never wait for it. */
+    // The load itself cannot be stopped once begun, so it runs on its own; Stop ends the waiting answer at once and the
+    // next question finds the model loaded or still loading.
+    private val researchInference = xyz.fieldatlas.inference.OnDemandInference(inference,
+        { modelScope.async { loadModel() }.await() }, ::nextModelProfile, ::expectedLoadMillis)
+
     suspend fun refreshPacks() = refreshMutex.withLock {
         val installed = registry.list()
         val nextEncoder = encoderPath(installed)
@@ -184,6 +221,8 @@ class AppContainer(context: Context) {
             }
         }
         mutablePacks.value = installed
+        // The next model's header is read here, off the main thread, before a screen asks how the model answers.
+        modelScope.launch { nextModelProfile() }
     }
 
     private fun encoderPath(installed: List<InstalledAsset>): String? {
@@ -362,7 +401,7 @@ class AppContainer(context: Context) {
         check(inference.state.value == InferenceState.Idle) { "Model is already loaded or loading" }
         val models = packs.value.filter { it.type == PackType.MODEL }
         val choice = xyz.fieldatlas.assets.chooseModel(models, deviceMemoryBytes,
-            modelPreferences.getString(UNFINISHED_LOAD, null))
+            modelPreferences.getString(UNFINISHED_LOAD, null), keepRetired = modelPreferences.getBoolean(KEEP_RETIRED, false))
         val modelPack = choice.pack
         val modelFile = java.io.File(modelPack.rootPath, "model.gguf")
         check(modelFile.isFile) { "Verified model file is missing" }
@@ -379,7 +418,7 @@ class AppContainer(context: Context) {
         // the start of the load until the phone has settled; if the app is killed in between,
         // the next load falls back instead of trying again.
         settleJob?.cancel()
-        val guarded = modelPack.id != ModelOffers.recommended.id
+        val guarded = ModelOffers.small.none { it.id == modelPack.id }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             modelPreferences.edit().apply {
                 if (guarded) putString(UNFINISHED_LOAD, xyz.fieldatlas.assets.modelLoadKey(modelPack))
@@ -392,7 +431,10 @@ class AppContainer(context: Context) {
         (inference as? xyz.fieldatlas.inference.LlamaInferenceGateway)?.repackWeights =
             ModelOffers.byId(modelPack.id)?.repacksOn(deviceMemoryBytes) ?: (deviceMemoryBytes >= ModelOffers.larger.repackMinimumMemoryBytes)
         try {
+            val loadStarted = System.nanoTime()
             inference.load(modelFile.absolutePath, SYSTEM_PROMPT)
+            val loadMillis = (System.nanoTime() - loadStarted) / 1_000_000L
+            modelPreferences.edit().putLong(LOAD_MILLIS_PREFIX + modelPack.id, loadMillis).apply()
             (inference as? xyz.fieldatlas.inference.LlamaInferenceGateway)?.let { gateway ->
                 val offer = ModelOffers.byId(modelPack.id)
                 gateway.thinkingBudget = offer?.thinkingBudget ?: 0
@@ -465,7 +507,13 @@ class AppContainer(context: Context) {
         require(packs.value.any { it.id == asset.id && it.version == asset.version }) {
             "Model pack is not installed"
         }
-        if (asset.type == PackType.MODEL) rememberModelNotice(null)
+        if (asset.type == PackType.MODEL) {
+            rememberModelNotice(null)
+            // Choosing a model no longer offered, after the app moved off it, is the person's call; it is kept.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                modelPreferences.edit().putBoolean(KEEP_RETIRED, xyz.fieldatlas.assets.isRetiredModel(asset.id)).commit()
+            }
+        }
         if (asset.type != PackType.MODEL) {
             // Speech model swap: no inference reload involved.
             registry.setActiveModel(asset.id, asset.version)
@@ -660,7 +708,7 @@ class AppContainer(context: Context) {
     // questions from 45% to 55% of the reference and our own from 57% to 59%, for about 20 s more
     // reading on a slow phone when the English collection is installed.
     // Whether answers come from the model's own knowledge is decided per model when it loads (ModelOffer.knowledgeFirst).
-    private val researchOrchestrator = ResearchOrchestrator(retriever, inference, location = deviceLocation::current, locationProblem = { deviceLocation.lastProblem },
+    private val researchOrchestrator = ResearchOrchestrator(retriever, researchInference, location = deviceLocation::current, locationProblem = { deviceLocation.lastProblem },
         readImportedCollections = true,
         emergencyGuides = { emergencyGuides }, emergencyClassifier = { emergencyClassifier }, urgency = { question -> urgency?.probability(question, "urgent") }, emergencyNumbers = { emergencyNumbers }, prefillSpeed = prefillSpeed,
         articleDepth = true)
@@ -735,6 +783,8 @@ class AppContainer(context: Context) {
                 "use supplied sources when present, otherwise answer from model knowledge. " +
                 "Never invent citations, claim internet access, or present changing facts as verified current facts."
         const val UNFINISHED_LOAD = "unfinished_load"
+        const val LOAD_MILLIS_PREFIX = "load_millis_"
+        const val KEEP_RETIRED = "keep_retired"
         const val MODEL_NOTICE = "model_notice"
         const val MODEL_SETTLE_MILLIS = 15_000L
         const val BUNDLED_REFERENCE_ID = "fieldatlas-reference"

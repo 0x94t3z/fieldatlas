@@ -222,7 +222,41 @@ object VenueLookup {
      * museums, beaches and things to do are well known for years, and a model may name them.
      */
     fun asksForBusinesses(question: String) = isLookup(question) &&
-        (businessWords.containsMatchIn(question) || foodBar.containsMatchIn(question) || essential(question) != null || dietFood.containsMatchIn(question))
+        (businessWords.containsMatchIn(question) || foodBar.containsMatchIn(question) || essential(question) != null ||
+            dietFood.containsMatchIn(question) || dishAsk.containsMatchIn(withoutCareMentions(question)))
+
+    /**
+     * The answer to a request for businesses that no saved listing matches: said plainly, with the places to eat the
+     * destination's own listings do name ([eating], found by [eatingQuery]), never a model's guess. On 3 Dec 2026 the 2B
+     * answered "vegan food in Pajala" by placing the town in India, and "sushi in Haparanda" with a paragraph from no
+     * source. [destination] is the place the question names, as the listing packs spell it, or null when none holds it.
+     */
+    fun nothingListed(question: String, destination: String?, eating: List<Evidence>): Result {
+        if (destination == null) return Result(
+            "No saved place listing matches this, so I can't name somewhere. Place listings come from the OpenStreetMap " +
+                "and Wikivoyage collections: name the town, check its spelling, or add those collections in Library.",
+            emptyList(),
+        )
+        val food = foodWords.containsMatchIn(question) || restaurantWords.containsMatchIn(question) ||
+            dietFood.containsMatchIn(question) || dishAsk.containsMatchIn(question) || veganWord.containsMatchIn(question)
+        // The listings' own spelling when they have it ("Haparanda"); lowercase input otherwise gets capitals.
+        val town = eating.firstNotNullOfOrNull { item -> item.title.substringBefore(" — ", "").takeIf { it.equals(destination, ignoreCase = true) } }
+            ?: destination.split(' ').joinToString(" ") { word -> word.replaceFirstChar(Char::uppercaseChar) }
+        val nothing = "Nothing in your saved listings for $town matches what you asked."
+        val listed = if (food) answer(eatingQuery(destination), eating) else null
+        return if (listed == null) Result(if (food) "$nothing They list no places to eat there either." else nothing, emptyList())
+        else Result("$nothing\n\n${listed.answer}", listed.sources)
+    }
+
+    /**
+     * Whether the search found nothing but place listings (or nothing at all), so no passage is left for an answer to be
+     * written from. A guide's own text ("Hanoi — Sleep") still is, and the cited route answers from it.
+     */
+    fun onlyListings(evidence: List<Evidence>): Boolean =
+        evidence.all { isOsmPlace(it) || isGuidePlace(it) || it.documentId.startsWith("wv-eat-") }
+
+    /** The search for a destination's places to eat, used when nothing matched a more specific request. */
+    fun eatingQuery(destination: String): String = "restaurants in $destination"
 
     /** A kind of place to go ("museums", "hostels"), which a city's listings answer rather than a general article. */
     fun isVenueKind(name: String) = venueWords.matches(name.trim())
@@ -234,8 +268,11 @@ object VenueLookup {
     private val askWords = Regex("(?i)\\b(name|try|should i|where do|where can|options|go to)\\b")
     // "Restaurants in Lisbon", and with what kind first: "vegan restaurants in Berlin", "cheap hotels near the station"
     // (until 23 Oct the kind sent a plain list request to the model, which the 2B refused).
+    // Any cuisine may lead too: "chinese restaurants in haparanda" went to the model and was still answering after
+    // 59 minutes on a phone (3 Dec 2026). A cuisine word is five letters or more, so "can restaurants in Japan…" is a
+    // question, not a request.
     private val barePlaceRequest = Regex("(?i)^\\s*(?:(?:vegan|vegetarian|veggie|halal|kosher|gluten[- ]free|cheap|budget|good|nice|" +
-        "family[- ]friendly|local|traditional|seafood|street[- ]food)\\s+){0,3}(?:hotels?|hostels?|restaurants?|caf[eé]s?|museums?|markets?|" +
+        "family[- ]friendly|local|traditional|seafood|street[- ]food|\\p{L}{3,}(?:an|ese|ish|ic|i|ch)|thai|greek|french|dutch)\\s+){0,3}(?:hotels?|hostels?|restaurants?|caf[eé]s?|museums?|markets?|" +
         "bakeries|food|places to eat|eateries)\\s+(?:in|near|around)\\b")
     // "What can we do indoors?", "things to do with the kids": the activity itself is the ask. "What
     // should we do?" is left out: it opens emergencies ("we are lost in a forest, what should we do?").
@@ -250,8 +287,14 @@ object VenueLookup {
     /** General shop-opening rules belong to the destination guide, not arbitrary food listings. */
     private fun generalShopHours(question: String) = shopHours.containsMatchIn(question) && !asksSpecificPlaces.containsMatchIn(question)
 
+    // "Where can I get sushi in Haparanda?" asks for places by what they serve. Only with a place named after "in" or
+    // "near", so "which fish is used in sushi" stays a question about the dish.
+    private val dishAsk = Regex("(?i)\\b(?:where|somewhere|places?|spots?|restaurants?)\\b[^.?!]{0,40}\\b(?:get|eat|find|buy|have|try|serv\\w*)\\b" +
+        "[^.?!]{0,40}\\b(?:" + DISHES.keys.joinToString("|") + "|salads?|burgers?|sandwich(?:es)?|ice cream|coffee)\\b[^.?!]*\\b(?:in|near|around)\\s+\\p{L}")
+
     private fun isLookup(raw: String): Boolean {
         val question = withoutCareMentions(raw)
+        if (dishAsk.containsMatchIn(question) && !complexWords.containsMatchIn(question)) return true
         return (venueWords.containsMatchIn(question) || essential(question) != null || dietFood.containsMatchIn(question)) &&
             (lookupWords.containsMatchIn(question) || askWords.containsMatchIn(question) || openNow.containsMatchIn(question) || barePlaceRequest.containsMatchIn(question) ||
                 dayAsk(question) != null ||
