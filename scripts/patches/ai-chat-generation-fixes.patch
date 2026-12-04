@@ -1,5 +1,5 @@
 diff --git a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
-index 03ab96cfd..b13299179 100644
+index 03ab96cfd..ab8a2442d 100644
 --- a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
 +++ b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
 @@ -1,5 +1,7 @@
@@ -102,7 +102,16 @@ index 03ab96cfd..b13299179 100644
  
      const auto *model_path = env->GetStringUTFChars(jmodel_path, 0);
      LOGd("%s: Loading model from: \n%s\n", __func__, model_path);
-@@ -104,9 +151,18 @@ static llama_context *init_context(llama_model *model, const int n_ctx = DEFAULT
+@@ -100,13 +147,27 @@ static llama_context *init_context(llama_model *model, const int n_ctx = DEFAULT
+     auto *context = llama_init_from_model(g_model, ctx_params);
+     if (context == nullptr) {
+         LOGe("%s: llama_new_context_with_model() returned null)", __func__);
++        return context;
+     }
++    // Field Atlas: Stop is checked inside each decode, not only between prompt batches. One 256-token batch of a large
++    // model mapped from storage can take minutes on a phone, and on 3 Dec 2026 Stop did nothing for an answer that
++    // had been running over an hour. A decode stopped this way fails like any other, ending the turn.
++    llama_set_abort_callback(context, [](void *) { return g_abort_prompt.load(); }, nullptr);
      return context;
  }
  
@@ -122,7 +131,7 @@ index 03ab96cfd..b13299179 100644
      return common_sampler_init(g_model, sparams);
  }
  
-@@ -116,12 +172,38 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_prepare(JNIEnv * /*env*/, jobje
+@@ -116,12 +177,38 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_prepare(JNIEnv * /*env*/, jobje
      auto *context = init_context(g_model);
      if (!context) { return 1; }
      g_context = context;
@@ -162,7 +171,7 @@ index 03ab96cfd..b13299179 100644
  static std::string get_backend() {
      std::vector<std::string> backends;
      for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
-@@ -257,11 +339,14 @@ constexpr const char *ROLE_USER         = "user";
+@@ -257,11 +344,14 @@ constexpr const char *ROLE_USER         = "user";
  constexpr const char *ROLE_ASSISTANT    = "assistant";
  
  static std::vector<common_chat_msg> chat_msgs;
@@ -177,7 +186,7 @@ index 03ab96cfd..b13299179 100644
      system_prompt_position = 0;
      current_position = 0;
  
-@@ -290,10 +375,50 @@ static std::string chat_add_and_format(const std::string &role, const std::strin
+@@ -290,10 +380,50 @@ static std::string chat_add_and_format(const std::string &role, const std::strin
      common_chat_msg new_msg;
      new_msg.role = role;
      new_msg.content = content;
@@ -231,7 +240,7 @@ index 03ab96cfd..b13299179 100644
      return formatted;
  }
  
-@@ -318,10 +443,18 @@ static int decode_tokens_in_batches(
+@@ -318,10 +448,18 @@ static int decode_tokens_in_batches(
          llama_batch &batch,
          const llama_tokens &tokens,
          const llama_pos start_pos,
@@ -251,7 +260,7 @@ index 03ab96cfd..b13299179 100644
          const int cur_batch_size = std::min((int) tokens.size() - i, BATCH_SIZE);
          common_batch_clear(batch);
          LOGv("%s: Preparing a batch size of %d starting at: %d", __func__, cur_batch_size, i);
-@@ -346,39 +479,44 @@ static int decode_tokens_in_batches(
+@@ -346,39 +484,46 @@ static int decode_tokens_in_batches(
              LOGe("%s: llama_decode failed w/ %d", __func__, decode_result);
              return 1;
          }
@@ -277,6 +286,8 @@ index 03ab96cfd..b13299179 100644
 +// Field Atlas patch: shared implementation of "start a fresh conversation with this system
 +// prompt", reused by processSystemPrompt and resetConversation below.
 +static int apply_system_prompt(const std::string &raw_system_prompt) {
++    // Field Atlas: a new turn starts here; a Stop sent to the turn before must not stop this one's instructions.
++    g_abort_prompt.store(false);
      // Reset long-term & short-term states
      reset_long_term_states();
      reset_short_term_states();
@@ -312,7 +323,7 @@ index 03ab96cfd..b13299179 100644
  
      // Handle context overflow
      const int max_batch_size = DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM;
-@@ -399,20 +537,53 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processSystemPrompt(
+@@ -399,20 +544,53 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processSystemPrompt(
      return 0;
  }
  
@@ -368,7 +379,7 @@ index 03ab96cfd..b13299179 100644
      std::string formatted_user_prompt(user_prompt);
  
      // Format user prompt if applicable
-@@ -424,9 +595,6 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
+@@ -424,9 +602,6 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
  
      // Decode formatted user prompts
      auto user_tokens = common_tokenize(g_context, formatted_user_prompt, has_chat_template, has_chat_template);
@@ -378,7 +389,7 @@ index 03ab96cfd..b13299179 100644
  
      // Ensure user prompt doesn't exceed the context size by truncating if necessary.
      const int user_prompt_size = (int) user_tokens.size();
-@@ -437,15 +605,72 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
+@@ -437,15 +612,72 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
          LOGw("%s: User prompt too long! Skipped %d tokens!", __func__, skipped_tokens);
      }
  
@@ -454,7 +465,7 @@ index 03ab96cfd..b13299179 100644
      return 0;
  }
  
-@@ -531,7 +756,6 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_generateNextToken(
+@@ -531,7 +763,6 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_generateNextToken(
      jstring result = nullptr;
      if (is_valid_utf8(cached_token_chars.c_str())) {
          result = env->NewStringUTF(cached_token_chars.c_str());
@@ -462,7 +473,7 @@ index 03ab96cfd..b13299179 100644
  
          assistant_ss << cached_token_chars;
          cached_token_chars.clear();
-@@ -549,6 +773,7 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, job
+@@ -549,6 +780,7 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, job
      // Reset long-term & short-term states
      reset_long_term_states();
      reset_short_term_states();
@@ -470,7 +481,7 @@ index 03ab96cfd..b13299179 100644
  
      // Free up resources
      common_sampler_free(g_sampler);
-@@ -558,8 +783,139 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, job
+@@ -558,8 +790,139 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, job
      llama_model_free(g_model);
  }
  

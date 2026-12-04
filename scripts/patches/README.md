@@ -29,7 +29,9 @@ The current patch also removes native prompt/token text logging, so private atta
   used by vector-capable knowledge packs — a second, independent small model
   (BGE-small GGUF) loaded alongside the chat model. It also keeps the **model state after
   the fixed instructions** that open each answer prompt and restores it for the next prompt
-  that opens with the same tokens (see below).
+  that opens with the same tokens (see below). Stop is checked inside each decode through
+  llama.cpp's abort callback, not only between 256-token prompt batches, so it takes effect
+  while a large model is still reading a batch.
 * **InferenceEngine.kt** — public surface additions: `promptProgress`
   ("x/y tokens read" prefill progress), `resetConversation`, `setSamplerSeed`
   (dual-seed keyword planning), `setThinking` (whether the chat template opens the model's
