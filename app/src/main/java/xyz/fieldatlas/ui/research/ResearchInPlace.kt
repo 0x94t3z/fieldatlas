@@ -107,7 +107,7 @@ internal fun researchStatusTitle(state: ResearchUiState): String = if (state.wai
         // it, which took up to 20 s on the emulator with the bar already full.
         else if (state.preview != null) "Checking related articles"
         else "Searching your collections"
-    1 -> if (state.modelLoad != null) "Loading the model" else if (state.thinking != null) "Thinking it through" else when (state.sources.size) {
+    1 -> if (state.modelLoad != null) "Loading the model" else if (state.thinking != null) "Working it out" else when (state.sources.size) {
         0 -> "Preparing the model"
         1 -> "Reading 1 passage"
         else -> "Reading ${state.sources.size} passages"
@@ -226,7 +226,7 @@ internal fun ResearchTrailStatus(state: ResearchUiState, typicalRange: LongRange
             )
             val right = when {
                 stage == 1 && state.modelLoad != null -> load?.second?.let(::formatTimeLeft)
-                stage == 1 && thought != null -> "${(thought * 100).toInt()}% of its thinking"
+                stage == 1 && thought != null -> "${(thought * 100).toInt()}% worked out"
                 stage == 1 -> estimate?.secondsLeft?.let(::formatTimeLeft)
                 stage == 2 && !state.checking && state.tokensWritten > 0 -> wordsWritten(state.tokensWritten)
                     .takeIf { it >= 10 }?.let { "about $it words" }
