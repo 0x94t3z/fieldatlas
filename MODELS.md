@@ -60,6 +60,23 @@ It answers only from the saved passages: where none answers, it says so rather t
 tested inside the app on an emulator before it became the default. The exact sources are in
 [`models/compact-fieldatlas-reader-2b.example.json`](models/compact-fieldatlas-reader-2b.example.json).
 
+## Qwen3.5 0.8B, measured and not offered
+
+A model of about one billion parameters would answer faster still. The published `Qwen/Qwen3.5-0.8B` (Q4_K_M from
+bartowski, revision `f36b1ea49a332ede8fe5f389bbf5b3575ef71f48`, GGUF SHA-256
+`fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526`, 580 MB) was run on 4 December 2026 on the reader
+test that judged the bounty, the same way and on the same machine as the reader:
+
+| Measure (68 sealed questions) | Qwen3.5 0.8B | Field Atlas reader (2B) |
+| --- | --- | --- |
+| Correct | 22.1% | 86.8% |
+| Gaps admitted | 61.9% | 95.2% |
+| Answers with a number from nowhere | 4.4% | 0.0% |
+| Median seconds per answer (Mac) | 0.7 | 1.9 |
+
+It is nearly three times as fast and answers one question in five correctly, so it is not offered. A model of this size
+would need the training the reader had; none has been trained yet.
+
 ## Gemma 4 E2B, tried and not offered
 
 Google's Gemma 4 E2B (QAT Q4_0, pinned at `google/gemma-4-E2B-it-qat-q4_0-gguf` revision
