@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/0x94t3z/fieldatlas/releases/download/v1.4.11/fieldatlas.apk">Download for Android</a></strong> ·
+  <strong><a href="https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.0/fieldatlas.apk">Download for Android</a></strong> ·
   <a href="#watch-it-work">Demo</a> ·
   <a href="#for-developers">Docs</a> ·
   <a href="https://github.com/0x94t3z/fieldatlas">Source</a>
@@ -20,7 +20,7 @@
   <a href="#for-developers"><img src="https://img.shields.io/badge/inference-llama.cpp-174D3B?style=flat-square" alt="Inference: llama.cpp"></a>
 </p>
 
-<p align="center"><a href="https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.11">v1.4.11 · Release</a> · Works offline after setup · No account required</p>
+<p align="center"><a href="https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0">v1.5.0 · Release</a> · Works offline after setup · No account required</p>
 
 ---
 
@@ -56,11 +56,10 @@ collections and written by the model on your phone, with its sources underneath.
 
 You need an Android 13 or later phone with an arm64 processor.
 
-1. [Download the app](https://github.com/0x94t3z/fieldatlas/releases/download/v1.4.11/fieldatlas.apk)
-   (about 100 MB, [SHA-256](https://github.com/0x94t3z/fieldatlas/releases/download/v1.4.11/fieldatlas.apk.sha256)).
+1. [Download the app](https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.0/fieldatlas.apk)
+   (about 100 MB, [SHA-256](https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.0/fieldatlas.apk.sha256)).
 2. Open it and follow Android's prompts to install it.
-3. In setup, download the model it recommends: Qwen3.5 2B (1.4 GB) below 12 GB of memory, or
-   Qwen3.5 4B (3.0 GB) from 12 GB.
+3. In setup, download the model it recommends, the Qwen3.5 2B reader (1.3 GB).
 4. Add the collections you want. You can add more later in **Library**.
 5. Turn on airplane mode and ask a question in **Research**.
 
@@ -81,6 +80,10 @@ which model wrote it. A **good answer** scores 7 or more in every round.
 | Qwen3.5 4B | 27 (17%) | 2.19 |
 | Gemma 4 26B, no longer offered | 115 (72%) | 0.38 |
 
+- **The reader**, recommended on every phone from 1.5.0, is Qwen3.5 2B trained to answer from your saved
+  passages, cite them, and say plainly when they do not answer. On the 68 sealed questions of the
+  [reader bounty](docs/fieldtest/reader/bounty-45-results.md) it answered 86.8% correctly, against 36.8%
+  for the 2B. It has not been scored on the 160 questions above.
 - **The 2B** writes from your saved passages and cites them. It is good at facts the collections hold
   and weak at explanations.
 - **The 4B** answers from what it knows, so its answers are fuller but have more to check. For a
@@ -96,13 +99,15 @@ These are our own measurements, not an independent score. The questions and grad
 ## Good to know
 
 - **Speed.** On a 6 GB Redmi 13C, an answer takes about 1½ to 6 minutes with the 2B and 3 to 6
-  minutes with the 4B. Guides, emergency numbers, places and sums take seconds.
+  minutes with the 4B; the reader has not been timed on a phone. Guides, emergency numbers, places
+  and sums take seconds. A model that has written nothing after 5 minutes is stopped, and the closest
+  passage is shown.
   ([Timings](docs/testing-1.4.2.md#on-the-phone-and-the-emulator).)
 - **Answers can be wrong.** Check the cited passages. Nothing here is medical advice.
 - **No live data.** Models and collections are snapshots, so news, prices and opening hours can be
   out of date.
-- **Storage.** The 2B with every collection takes about 34 GB.
-- **Tested on** a 6 GB Redmi 13C (Android 13) and Android emulators; 1.4.3 to 1.4.11 on an emulator only. Not
+- **Storage.** The reader with every collection takes about 34 GB.
+- **Tested on** a 6 GB Redmi 13C (Android 13) and Android emulators; 1.4.3 to 1.5.0 on an emulator only. Not
   yet on a Pixel, GrapheneOS, or a real 8 GB or 12 GB phone.
 
 ## Collections
@@ -123,13 +128,14 @@ All collections are optional and download inside the app from Hugging Face
 | Practical skills | 0.8 MB (2.2 MB installed) | Home canning, safe water, storms, floods, shelter, fire and navigation, quoted from US federal guides |
 | Mathematics: Prealgebra | 1.6 MB (4.3 MB installed) | OpenStax Prealgebra 2e: arithmetic, fractions, decimals, percents, equations, geometry and graphs, with worked examples |
 | Mathematics: Introductory statistics | 1.9 MB (5.1 MB installed) | OpenStax Introductory Statistics 2e: data, probability, distributions, confidence intervals and hypothesis tests, with worked examples and solutions |
+| Mathematics: Elementary algebra | 2.0 MB (5.4 MB installed) | OpenStax Elementary Algebra 2e: linear equations, graphs, systems of equations, polynomials, factoring, roots and quadratic equations, with worked examples and solutions |
 
 With 1.4.8, the Encyclopedia, Travel guides and Biology & longevity each have an optional **search by meaning**
 download (889 MB, 77 MB and 134 MB) that finds their passages by what a question means. It holds no text and
 works with the collection already installed, so Library offers it once that collection is on the phone.
 
 Sources, checksums and licences for each one are in [DATASETS.md](DATASETS.md#collections-the-app-offers).
-The default model and every collection together take about 33.7 GB.
+The default model and every collection together take about 33.6 GB.
 
 ## Watch it work
 
@@ -154,7 +160,8 @@ of version 1.2.0 on a 4 GB Infinix in airplane mode, and the [first public demo]
 
 | Version | What changed |
 | --- | --- |
-| [1.4.11](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.11) (latest) | A small update for the Mathematics: Prealgebra collection: the textbook is found for "how do I" questions, and its formulas are shown as readable text. [Release notes](docs/releases/current.md) |
+| [1.5.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0) (latest) | Places to eat are listed from the saved listings in about a second, a reader model trained to cite your sources is the default, Stop works while the model reads, and a model too slow for the phone is stopped. [Release notes](docs/releases/current.md) |
+| [1.4.11](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.11) | A small update for the Mathematics: Prealgebra collection: the textbook is found for "how do I" questions, and its formulas are shown as readable text. [Release notes](docs/releases/field-atlas-1.4.11.md) |
 | [1.4.10](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.10) | A small safety update: an emergency the keyword rules miss now opens with the call line, above the same answer as before. [Release notes](docs/releases/field-atlas-1.4.10.md) |
 | [1.4.9](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.9) | A safety update: a person found hanging or face down opens CPR, a stroke or swelling throat no longer opens choking, a fever no longer opens hypothermia, a high sugar no longer opens the low-sugar guide, a seizure is not read as an earthquake, and someone who fell in cold water is warmed. [Release notes](docs/releases/field-atlas-1.4.9.md) |
 | [1.4.8](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.8) | Search by meaning for the Encyclopedia, travel guides and Biology: three optional downloads find passages by what a question means, and the first card can be the closest passage in meaning. [Release notes](docs/releases/field-atlas-1.4.8.md) |
