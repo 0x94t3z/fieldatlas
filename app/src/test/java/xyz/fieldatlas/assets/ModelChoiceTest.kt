@@ -110,10 +110,13 @@ class ModelChoiceTest {
     private val fourB = model(ModelOffers.larger.id)
 
     @Test fun aRetiredModelGivesWayToTheBestOfferedOneInstalled() {
-        val choice = chooseModel(listOf(gemma, compact, fourB), twelveGb, null, ::offerFor)
+        // With no smaller model on the phone, the 4B answers on 12 GB.
+        val choice = chooseModel(listOf(gemma, fourB), twelveGb, null, ::offerFor)
         assertSame(fourB, choice.pack)
         assertEquals("Gemma 4 26B is no longer offered: on a phone it can take far too long to answer, so " +
             "${ModelOffers.larger.name} answers instead. Choose Gemma 4 26B here to use it again.", choice.notice)
+        // Since 1.5.0 the smaller model setup offers first is preferred on every phone.
+        assertSame(compact, chooseModel(listOf(gemma, compact, fourB), twelveGb, null, ::offerFor).pack)
         assertSame("the 4B is not recommended on 6 GB: the 2B answers", compact,
             chooseModel(listOf(gemma, compact, fourB), sixGb, null, ::offerFor).pack)
     }

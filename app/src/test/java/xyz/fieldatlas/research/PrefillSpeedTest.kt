@@ -23,7 +23,7 @@ class PrefillSpeedTest {
     }
     @Test fun eachModelLearnsItsOwnSpeedAndTheDefaultKeepsItsOldOne() {
         // Saved before models had their own speed: Qwen3.5 2B, the default then, must still find it; the reader, the
-        // default from 1.4.12, learns its own.
+        // default from 1.5.0, learns its own.
         assertEquals("prefill_tokens_per_second", PrefillSpeed.storageKey(xyz.fieldatlas.assets.ModelOffers.compact.id))
         assertEquals("prefill_tokens_per_second:fieldatlas-reader-qwen3.5-2b-q4-k-m",
             PrefillSpeed.storageKey(xyz.fieldatlas.assets.ModelOffers.recommended.id))

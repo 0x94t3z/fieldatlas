@@ -10,6 +10,7 @@ A **model** is the large local file that lets Field Atlas generate answers: the 
 | [v1.2.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.2.0) to [v1.4.7](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.7) | Qwen3.5 2B, the default | Download in setup, or the build steps below |
 | [v1.4.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.0) on a phone with 8 GB of memory or more, and [v1.4.2](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.2) to [v1.4.7](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.7) from 6 GB | Qwen3.5 4B, optional in 1.4.0, recommended from 8 GB in 1.4.2 to 1.4.6 and from 12 GB since 1.4.7 (offered on smaller phones, marked slow) | Download in setup or Library; see the [notes below](#qwen35-4b-in-v140-and-v142) |
 | [v1.4.2](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.2) only, on a phone with 12 GB of memory | Gemma 4 26B-A4B (UD-Q2_K_XL), offered first in setup; no longer offered from v1.4.3 | An installed or imported copy is still recognised; see [Gemma 4 26B in v1.4.2](#gemma-4-26b-in-v142) |
+| [v1.5.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0) | Qwen3.5 2B reader, recommended on every phone; Qwen3.5 4B and Qwen3.5 2B stay offered | Download in setup or Library; see [the reader](#field-atlas-reader-the-default-from-v150) |
 
 No model pack is bundled with the APK or attached to the public release. Version 1.2.0 can instead download the recommended pinned GGUF directly during setup, verify its exact size and SHA-256, and install it in app-private storage. From v1.4.2, a phone that cannot download can import the model's `.gguf` itself, downloaded on another device from the link below; building a `.fapack` is optional and needs a computer. Once installed, the model runs without internet; a knowledge pack is optional and adds inspectable local sources. The other model definitions below are alternatives for developers, not a claim that they all passed the full phone benchmark.
 
@@ -42,9 +43,9 @@ Copy `build/packs/model/qwen3.5-2b-q4-k-m-1.0.0.fapack` to Android and import it
 
 The builder downloads the pinned GGUF, rejects a hash mismatch, and stores it uncompressed in a deterministic pack. Model weights are not committed to Git. The exact upstream sources and runtime profile are in [`models/compact-qwen3.5-2b.example.json`](models/compact-qwen3.5-2b.example.json).
 
-## Field Atlas reader, the default from the next version
+## Field Atlas reader, the default from v1.5.0
 
-From the next version, setup recommends `fieldatlas-reader-qwen3.5-2b-Q4_K_M.gguf`; Qwen3.5 2B stays offered in setup and Library, and phones that have it keep it. The reader is a
+From v1.5.0, setup recommends `fieldatlas-reader-qwen3.5-2b-Q4_K_M.gguf` on every phone; Qwen3.5 4B follows it from 12 GB of memory, and Qwen3.5 2B stays offered in setup and Library, and phones that have it keep it. The reader is a
 fine-tune of `Qwen/Qwen3.5-2B` trained to answer from the numbered passages Field Atlas gives it, cite them, and say
 plainly when they do not answer. It won the reader bounty (poidh #45, claim 401); the judging and every score are in
 [`docs/fieldtest/reader/bounty-45-results.md`](docs/fieldtest/reader/bounty-45-results.md).
@@ -123,7 +124,8 @@ file and pack are described in
 
 **No longer offered from v1.4.3.** On a 16 GB phone (1 November 2026) it gave no answer in over
 50 minutes, while Qwen3.5 4B on the same phone answered in about 8 seconds; it had only been timed on an
-emulator. Setup and Library no longer offer it, and Qwen3.5 4B is recommended on 12 GB phones instead.
+emulator. Setup and Library no longer offer it. Qwen3.5 4B was recommended on 12 GB phones instead up to v1.4.11; from
+v1.5.0 the reader is.
 A copy already on a phone, or imported from its file, is still recognised by its size and SHA-256, so it
 keeps its tested settings (mapped from the file, not copied into memory); Library marks it "No longer
 offered" and it can be removed there. It may be offered again once it answers in reasonable time on a

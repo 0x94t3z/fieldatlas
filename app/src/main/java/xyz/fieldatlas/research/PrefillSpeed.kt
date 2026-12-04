@@ -33,7 +33,7 @@ interface PrefillSpeed {
         }
 
         /**
-         * Where [modelId]'s rate is saved. Qwen3.5 2B, the default before 1.4.12, keeps the key it had before each
+         * Where [modelId]'s rate is saved. Qwen3.5 2B, the default before 1.5.0, keeps the key it had before each
          * model had its own, so an update does not forget what the phone has learned.
          */
         fun storageKey(modelId: String?): String =

@@ -145,8 +145,8 @@ object ModelOffers {
         bytes = 10_546_934_240L,
         sha256 = "2a1d26dfe6ea00a467940a5728316af6edb366bbdba950d65b85d232392fb658",
         url = "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/c099eb48e663fd284577b04978a94ffccb261841/gemma-4-26B-A4B-it-UD-Q2_K_XL.gguf",
-        description = "No longer offered: on a real phone it can take far too long to answer. Qwen3.5 4B is recommended " +
-            "instead; you can remove this model in Library to free 10.55 GB.",
+        description = "No longer offered: on a real phone it can take far too long to answer. The Qwen3.5 2B reader is " +
+            "recommended instead; you can remove this model in Library to free 10.55 GB.",
         line = "No longer offered",
         tradeOff = "No longer offered: on a real phone it can take far too long to answer.",
         minimumMemoryBytes = 10_500_000_000L,
@@ -163,7 +163,7 @@ object ModelOffers {
      * #45, claim 401, trained by lufiaq): on the 68 sealed questions it answered 86.8% correctly against 36.8% for
      * Qwen3.5 2B, and was graded 8.1 to 8.2 of 10 against 5.1 to 5.5 in the blind reads. On 30 app questions on the Mac
      * (4 Dec 2026) it answered about twice as fast and replaced quote dumps and unverified explanations with cited
-     * answers; where no passage answers it says so instead of answering from memory. The default from 1.4.12 (owner's
+     * answers; where no passage answers it says so instead of answering from memory. The default from 1.5.0 (owner's
      * decision, 4 Dec 2026): smaller models that read the sources were the ask of the 3 Dec feedback. Checked in the app
      * on an emulator (downloaded, verified, cited answers in 15 to 19 s); not yet timed on a phone.
      */
@@ -194,15 +194,16 @@ object ModelOffers {
     val all = offered + largest
 
     /**
-     * What setup offers this phone, best first: the largest model recommended for it, then the others it can load. On a
-     * phone below 12 GB that is the 2B, then the 4B with its warning; from 12 GB the 4B, then the 2B as the faster choice.
+     * What setup offers this phone, best first: the reader on every phone (owner's decision, 5 Dec 2026: a small model
+     * that reads the sources was the ask of the 3 Dec feedback), then the others it can load. Below 12 GB those are the
+     * 2B, then the 4B with its warning; from 12 GB the 4B, then the 2B.
      */
     fun forDevice(deviceMemoryBytes: Long): List<ModelOffer> =
         offered.filter { it.fits(deviceMemoryBytes) }
             .sortedWith(compareByDescending<ModelOffer> { it.recommendedOn(deviceMemoryBytes) }.thenBy { PREFERENCE.indexOf(it) })
 
-    /** Best first among the models a phone is recommended: the 4B where it is quick enough, then the reader, then the 2B. */
-    private val PREFERENCE by lazy { listOf(larger, recommended, compact) }
+    /** Best first among the models a phone is recommended: the reader, then the 4B where it is quick enough, then the 2B. */
+    private val PREFERENCE by lazy { listOf(recommended, larger, compact) }
 
     /** The small models: a load that failed or ran out of memory falls back to one of these, and they load unguarded. */
     val small: List<ModelOffer> by lazy { listOf(recommended, compact) }

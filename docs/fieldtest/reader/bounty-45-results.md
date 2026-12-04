@@ -138,5 +138,5 @@ The full figures for every claim (key facts, gaps admitted, false refusals, answ
 On the sealed set, 401 answers 86.8% of questions correctly against 36.8% for the 2B the app ships to most phones,
 and 57.4% for the 4B. It refuses fewer answerable questions (16%, against 34% and 63%) and writes shorter answers.
 It was tested inside the app on an emulator on 4 December 2026 (downloaded and checked in Library, cited answers in
-15 to 19 seconds) and is the default model from the next version; Qwen3.5 2B stays available, and phones that have it
+15 to 19 seconds) and is the default model from version 1.5.0; Qwen3.5 2B stays available, and phones that have it
 keep it.

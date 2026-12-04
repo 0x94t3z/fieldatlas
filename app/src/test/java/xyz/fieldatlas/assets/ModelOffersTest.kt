@@ -40,9 +40,10 @@ class ModelOffersTest {
         assertEquals(listOf("Qwen3.5 2B reader", "Qwen3.5 2B", "Qwen3.5 4B", "Gemma 4 26B"), ModelOffers.all.map { it.name })
         assertNull(ModelOffers.byId("gemma-4-e2b-q4-0"))
         // A Pixel 8a (8 GB) reports about 7.5e9 bytes: since 1.4.7 the 2B first and the 4B after it, slow there; a 12 GB
-        // phone (about 11.8e9) is offered the 4B first. Contributors timed the 4B at up to 5.5 min on a 12 GB phone.
+        // phone (about 11.8e9) is offered the reader first since 1.5.0, then the 4B. Contributors timed the 4B at up to
+        // 5.5 min on a 12 GB phone.
         assertEquals(listOf(ModelOffers.recommended, ModelOffers.compact, ModelOffers.larger), ModelOffers.forDevice(7_500_000_000L))
-        assertEquals(listOf(ModelOffers.larger, ModelOffers.recommended, ModelOffers.compact), ModelOffers.forDevice(11_760_000_000L))
+        assertEquals(listOf(ModelOffers.recommended, ModelOffers.larger, ModelOffers.compact), ModelOffers.forDevice(11_760_000_000L))
         // A 6 GB Redmi 13C reports under 6.1e9: the 2B is recommended there and the 4B follows, slow on that memory
         // (24 Oct: 3-6 minutes an answer, one of 47 minutes with other apps open); a 4 GB phone, the 2B only.
         assertEquals(listOf(ModelOffers.recommended, ModelOffers.compact, ModelOffers.larger), ModelOffers.forDevice(5_870_000_000L))
@@ -58,10 +59,11 @@ class ModelOffersTest {
     }
 
     @Test fun gemmaIsNoLongerOfferedButStillRecognised() {
-        // Since 1.4.3 a 12 GB phone (about 11.5e9 bytes) is offered the 4B first: Gemma gave no answer in 50 minutes on a
-        // 16 GB phone. A copy already installed or imported is still recognised, so it loads mapped, not copied.
-        assertEquals(listOf(ModelOffers.larger, ModelOffers.recommended, ModelOffers.compact), ModelOffers.forDevice(11_500_000_000L))
-        assertEquals(listOf(ModelOffers.larger, ModelOffers.recommended, ModelOffers.compact), ModelOffers.forDevice(16_000_000_000L))
+        // Since 1.4.3 a 12 GB phone (about 11.5e9 bytes) is not offered Gemma, which gave no answer in 50 minutes on a
+        // 16 GB phone; since 1.5.0 it is offered the reader first. A copy already installed or imported is still
+        // recognised, so it loads mapped, not copied.
+        assertEquals(listOf(ModelOffers.recommended, ModelOffers.larger, ModelOffers.compact), ModelOffers.forDevice(11_500_000_000L))
+        assertEquals(listOf(ModelOffers.recommended, ModelOffers.larger, ModelOffers.compact), ModelOffers.forDevice(16_000_000_000L))
         assertEquals(listOf(ModelOffers.recommended, ModelOffers.compact, ModelOffers.larger), ModelOffers.forDevice(7_900_000_000L))
         assertFalse(ModelOffers.largest in ModelOffers.offered)
         assertEquals(ModelOffers.largest, ModelOffers.byId("gemma-4-26b-a4b-ud-q2-k-xl"))
@@ -87,7 +89,7 @@ class ModelOffersTest {
         assertEquals(ModelOffers.all.size, ModelOffers.all.map { it.id }.distinct().size)
     }
 
-    // The reader bounty's winner (poidh #45, claim 401) is the default from 1.4.12; Qwen3.5 2B stays offered.
+    // The reader bounty's winner (poidh #45, claim 401) is the default from 1.5.0; Qwen3.5 2B stays offered.
     @Test fun theReaderIsTheDefaultAndReadsPassages() {
         val reader = ModelOffers.recommended
         assertEquals("fieldatlas-reader-qwen3.5-2b-q4-k-m", reader.id)
