@@ -4,6 +4,9 @@ fun interface Retriever {
     /** Whether a search for this question could reach any enabled local collection. */
     fun hasEligiblePacks(query: String): Boolean = true
 
+    /** Whether any enabled collection holds place listings (Vegan places, Travel places, Essentials); null when unknown. */
+    fun hasPlaceListings(): Boolean? = null
+
     /** Place names confirmed against installed listing packs, including lowercase input. */
     suspend fun destinations(question: String): List<String> = emptyList()
 

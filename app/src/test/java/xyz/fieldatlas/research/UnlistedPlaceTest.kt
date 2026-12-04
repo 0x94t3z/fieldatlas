@@ -3,6 +3,7 @@ package xyz.fieldatlas.research
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.flow.toList
 import org.junit.Test
 
 /** Place questions from the 3 Dec 2026 feedback: answered from listings, or plainly not, never by a model's guess. */
@@ -46,6 +47,28 @@ class UnlistedPlaceTest {
         val result = VenueLookup.nothingListed("vegan restaurants in atlantis", null, emptyList())
         assertTrue(result.answer, result.answer.startsWith("No saved place listing matches this, so I can't name somewhere."))
         assertTrue(result.sources.isEmpty())
+    }
+
+    @Test fun withNoPlaceCollectionItSaysSoInsteadOfBlamingTheSpelling() {
+        val result = VenueLookup.nothingListed("vegan restaurants in haparanda", null, emptyList(), placesInstalled = false)
+        assertEquals("No place collection is on this phone, so I can't name somewhere. Places come from the Vegan places, " +
+            "Travel places and Essentials collections: add one in Library.", result.answer)
+        assertTrue(result.sources.isEmpty())
+        // With place collections installed, an unknown town is still asked about by name.
+        assertTrue(VenueLookup.nothingListed("vegan restaurants in atlantis", null, emptyList(), placesInstalled = true).answer
+            .contains("name the town, check its spelling"))
+    }
+
+    @Test fun noPlaceCollectionAnswersAtOnceWithoutTheModel() = kotlinx.coroutines.runBlocking {
+        val model = xyz.fieldatlas.inference.FakeInferenceGateway(listOf("Must not be generated"))
+        val none = object : Retriever {
+            override fun hasPlaceListings() = false
+            override suspend fun search(query: String, limit: Int, onProgress: suspend (SearchProgress) -> Unit) = emptyList<Evidence>()
+        }
+        val events = ResearchOrchestrator(none, model).research("chinese restaurants in haparanda").toList()
+        val answer = events.filterIsInstance<ResearchEvent.Token>().last().text
+        assertTrue(answer, answer.startsWith("No place collection is on this phone"))
+        assertEquals(0, model.generateCalls)
     }
 
     @Test fun aGuidesOwnTextIsLeftForTheCitedAnswer() {

@@ -1979,7 +1979,7 @@ class ResearchOrchestrator(
         val town = destinations.firstOrNull()
         val eating = town?.let { VenueLookup.eatingQuery(it) }
             ?.let { query -> retriever.searchForQuestion(query, query, limit, placesOnly = true) { } }.orEmpty()
-        return VenueLookup.nothingListed(question, town, eating)
+        return VenueLookup.nothingListed(question, town, eating, retriever.hasPlaceListings())
     }
 
     private suspend fun landmarkAnswer(question: String): VenueLookup.Result? {

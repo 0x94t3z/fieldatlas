@@ -231,7 +231,13 @@ object VenueLookup {
      * answered "vegan food in Pajala" by placing the town in India, and "sushi in Haparanda" with a paragraph from no
      * source. [destination] is the place the question names, as the listing packs spell it, or null when none holds it.
      */
-    fun nothingListed(question: String, destination: String?, eating: List<Evidence>): Result {
+    fun nothingListed(question: String, destination: String?, eating: List<Evidence>, placesInstalled: Boolean? = null): Result {
+        // With no place collection at all, the town's spelling is not the problem (5 Dec 2026).
+        if (placesInstalled == false) return Result(
+            "No place collection is on this phone, so I can't name somewhere. Places come from the Vegan places, " +
+                "Travel places and Essentials collections: add one in Library.",
+            emptyList(),
+        )
         if (destination == null) return Result(
             "No saved place listing matches this, so I can't name somewhere. Place listings come from the OpenStreetMap " +
                 "and Wikivoyage collections: name the town, check its spelling, or add those collections in Library.",

@@ -79,6 +79,8 @@ class MultiKnowledgeRetriever(
         return shouldSearchPack(query) && databaseFiles().isNotEmpty()
     }
 
+    override fun hasPlaceListings(): Boolean = databaseFiles().any { openOrNull(it)?.isPlaceListing() == true }
+
     override suspend fun search(
         query: String,
         limit: Int,

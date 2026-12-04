@@ -186,6 +186,7 @@ class DesktopResearchTest {
             val selected = manualEvidence?.let { Json.decodeFromJsonElement<List<Evidence>>(it.getValue(question)) }
             val recordingRetriever = object : Retriever {
                 override fun hasEligiblePacks(query: String) = multi.hasEligiblePacks(query)
+                override fun hasPlaceListings() = multi.hasPlaceListings()
                 override suspend fun mentions(phrase: String, cap: Int): Int = multi.mentions(phrase, cap)
                 override suspend fun destinations(question: String) = multi.destinations(question)
                 override suspend fun search(query: String, limit: Int, onProgress: suspend (SearchProgress) -> Unit): List<Evidence> =
