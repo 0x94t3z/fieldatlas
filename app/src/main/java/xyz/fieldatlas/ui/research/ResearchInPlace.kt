@@ -396,12 +396,15 @@ internal fun BestMatchSoFar(evidence: Evidence, question: String = "", onOpen: (
  * list above came first and is the answer; this refines it, with each sentence cited to a listed place.
  */
 @Composable
-internal fun ListingNoteCard(note: String?, refining: Boolean, sourceCount: Int, onCitation: (Int) -> Unit) {
-    if (note == null && !refining) return
+internal fun ListingNoteCard(note: String?, refining: Boolean, sourceCount: Int, onCitation: (Int) -> Unit, nothingToAdd: Boolean = false) {
+    if (note == null && !refining && !nothingToAdd) return
     val blocks = remember(note) { note?.let(::parseAnswerMarkdown).orEmpty() }
     FieldAtlasCard(Modifier.fillMaxWidth(), contentPadding = 18.dp) {
         Text("In short", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        if (note == null) {
+        if (note == null && !refining) {
+            Text("Nothing to add from these listings.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        } else if (note == null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp,

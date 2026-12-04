@@ -96,6 +96,8 @@ data class ResearchUiState(
     val refining: Boolean = false,
     /** That note, citing the listed places; shown under the list. */
     val refinement: String? = null,
+    /** The model read the list and no sentence of its note passed the checks: said under the list, so the line that it was reading does not just vanish. */
+    val nothingToAdd: Boolean = false,
     val tokensWritten: Int = 0,
     /** The model's draft is being checked against the sources before it is shown. */
     val checking: Boolean = false,
@@ -594,7 +596,7 @@ class ResearchViewModel(
                     is ResearchEvent.Refined -> {
                         self?.let { refiningJobs -= it }
                         if (current.phase != ResearchPhase.Complete || !current.refining) current
-                        else current.copy(refining = false, refinement = event.note).also { state ->
+                        else current.copy(refining = false, refinement = event.note, nothingToAdd = event.note == null).also { state ->
                             event.note?.let { historyStore?.annotate(state.shownQuestion, state.answer, it) }
                         }
                     }

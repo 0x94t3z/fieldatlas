@@ -413,8 +413,8 @@ fun AnswerScreen(
                     } else items(placeCards.size, key = { "place:${placeCards[it].sourceIndex}" }) { index ->
                         PlaceCard(placeCards[index], openPreview, showDiet)
                     }
-                    if (state.refining || state.refinement != null) item(key = "listingNote") {
-                        ListingNoteCard(state.refinement, state.refining, state.sources.size, openPreview)
+                    if (state.refining || state.refinement != null || state.nothingToAdd) item(key = "listingNote") {
+                        ListingNoteCard(state.refinement, state.refining, state.sources.size, openPreview, state.nothingToAdd)
                     }
                     if (outro.isNotEmpty()) item {
                         val footnote = remember(state.answer) {

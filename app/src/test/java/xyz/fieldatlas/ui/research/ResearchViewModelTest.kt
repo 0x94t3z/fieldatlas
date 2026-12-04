@@ -387,6 +387,18 @@ class ResearchViewModelTest {
         assertTrue(state.answer, "**Max**" in state.answer)
         assertFalse(state.refining)
         assertEquals("Max has vegan options [S1].", state.refinement)
+        assertFalse(state.nothingToAdd)
+    }
+
+    @Test fun aNoteWithNothingCheckedToSaySaysSo() {
+        val viewModel = viewModel(Retriever { _, _, _ -> listOf(maxListing) }, ListingReader(kotlinx.coroutines.flow.flowOf("The saved sources don't say.")))
+        viewModel.updateQuestion("vegan restaurants in haparanda")
+        viewModel.submit()
+        val state = viewModel.uiState.value
+        assertEquals(ResearchPhase.Complete, state.phase)
+        assertFalse(state.refining)
+        assertEquals(null, state.refinement)
+        assertTrue("the page says the model had nothing to add", state.nothingToAdd)
     }
 
     @Test fun aNoteStillBeingWrittenNeverHoldsUpTheNextQuestion() {
