@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "app": {
-    "versionCode": 34,
+    "versionCode": 35,
     "versionName": "1.5.0",
-    "bytes": 103763041,
-    "sha256": "c7ae5a6ed5854d17e71164722bbeb972eee5afe28f2d5e966b97995cbf9ddfa5",
+    "bytes": 103785905,
+    "sha256": "0be7300bd79e76f0de71bd5c7cfeb4cc6194faf04b9961667ec47029090353d9",
     "url": "https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.0/fieldatlas.apk"
   },
   "packs": [

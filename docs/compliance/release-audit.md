@@ -1,25 +1,36 @@
 # Release audit
 
-Updated 5 December 2026. **Owner approved v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.4.1, v1.4.2, v1.4.3, v1.4.4, v1.4.5, v1.4.6, v1.4.7, v1.4.8, v1.4.9, v1.4.10, v1.4.11 and v1.5.0 as public releases (not prereleases). That is a publication decision, not a claim that the quality gates below have passed.** Remaining quality and verification gaps below still apply. This is the single maintained readiness document. Historical release evidence remains in Git history and published release tags.
+Updated 6 December 2026. **Owner approved v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.4.1, v1.4.2, v1.4.3, v1.4.4, v1.4.5, v1.4.6, v1.4.7, v1.4.8, v1.4.9, v1.4.10, v1.4.11 and v1.5.0 as public releases (not prereleases). That is a publication decision, not a claim that the quality gates below have passed.** Remaining quality and verification gaps below still apply. This is the single maintained readiness document. Historical release evidence remains in Git history and published release tags.
 
 ## v1.5.0 release (5 December 2026)
 
 Published on 4 December 2026 at 21:24 UTC as [v1.5.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0),
 not a prerelease and marked latest, with `fieldatlas.apk` and `fieldatlas.apk.sha256` attached.
 
-The APK attached now is build 34, which replaced build 33 on 4 December 2026 at about 22:30 UTC. The tag was moved
-from `ddb7d85` to `fc11e74`, the commit build 34 was built from with a clean working tree apart from the llama.cpp
-submodule (the pinned commit plus the committed patch and nothing else). Build 34 adds one change: with no place
-collection installed, a request for places says so and names the collections to add (`c2572fc`), where build 33 asked
-the person to check the town's spelling. Version 1.5.0 (34), 103,763,041 bytes, SHA-256
-`c7ae5a6ed5854d17e71164722bbeb972eee5afe28f2d5e966b97995cbf9ddfa5`, signed with the public release certificate
-(`131127512c99a625acd0dd4baf20e1c7cd240b0fd573449197070000e3d6b666`); hashed before upload and from its public link,
-both match. `catalog-2.json` lists build 34 as the app update, so build 33 is offered it. Build 33 (103,762,577 bytes,
-SHA-256 `6eca4e645ae1a9e08dd2ed9e980dd5e6d8735536ab7f0814001f4e91cdffc1fc`, from `ddb7d85`) had been downloaded 12
-times by GitHub's count, some of them by the release checks; a copy of it no longer matches the checksum on the page.
-Build 34 was installed on the emulator over build 33 with its data kept and showed the new answer with the place
-collections and travel guides switched off; with travel guides on, the same question was answered from the guide's
-Eat section.
+The APK attached now is build 35, which replaced build 34 on 5 December 2026 at about 23:55 UTC. The tag was moved
+from `fc11e74` to `98424c6`, the commit build 35 was built from with a clean working tree apart from the llama.cpp
+submodule (the pinned commit plus the committed patch and nothing else). Version 1.5.0 (35), 103,785,905 bytes, SHA-256
+`0be7300bd79e76f0de71bd5c7cfeb4cc6194faf04b9961667ec47029090353d9`, signed with the public release certificate
+(`131127512c99a625acd0dd4baf20e1c7cd240b0fd573449197070000e3d6b666`); hashed before upload, from the uploaded copy
+and from its public link, all match. The new file was uploaded under a temporary name and renamed after the old one
+was deleted, so the download link was never missing. `catalog-2.json` lists build 35 as the app update, so builds 33
+and 34 are offered it. Build 34 (103,763,041 bytes, SHA-256
+`c7ae5a6ed5854d17e71164722bbeb972eee5afe28f2d5e966b97995cbf9ddfa5`, from `fc11e74`) had been downloaded 33 times by
+GitHub's count, some of them by the release checks. Build 33 (103,762,577 bytes, SHA-256
+`6eca4e645ae1a9e08dd2ed9e980dd5e6d8735536ab7f0814001f4e91cdffc1fc`, from `ddb7d85`) was replaced by build 34 on
+4 December.
+
+Build 35 follows an independent audit of build 34 and a test on a real phone. Stop reaches a model still reading the
+question (`1aae2ca`); model load time is left out of the 5 and 15 minute limits and the reading speed (`590d58c`);
+ordinary questions stay out of the place listing route and the note check is tighter (`9f57b10`); the recommended
+model stays chosen and an invalid update entry is dropped (`0741c49`). Everyday health questions are no longer told to
+call an emergency number (`e3cf1c8`); home tests the model made up are removed from unsourced health answers
+(`e26cee0`); the phone stays awake while an answer is written (`d5a59f4`). On phones that freeze apps off screen, the
+line under an answer in progress says to keep the app open (`3a5d1f1`), and the app asks once for permission to show
+notifications (`cdf2a74`). The JVM unit tests (1,935, 56 skipped), lint and the Python checks passed; the exact APK
+passed the offline packaging audit, native alignment and `zipalign -c -P 16 4`, and was installed on the 12 GB
+emulator over build 34 with its data kept and answered a cited question. A test build of the same code ran on a 4 GB
+Android 16 phone with the reader and travel guides imported from files.
 
 Built from a tester's report of 3 and 4 December, in which a question about restaurants in a small town was still
 being answered after 73 minutes and Stop did nothing. Place questions, including ones that name a cuisine or a food,
@@ -39,8 +50,9 @@ none of the 71 notes shown had such a mistake. A food rule that made "where to e
 narrowed. The published Qwen3.5 0.8B was measured on the sealed reader set (22.1% correct against 86.8%) and is not
 offered. The app's copy rules caught two progress labels using a banned word; they were reworded.
 
-Known limits: not tested on a real phone; the reader has not been timed on one, and the 5 and 15 minute limits were
-seen only with shortened limits in a test build. No model too large for its phone was run, so the fixes for Stop and
+Known limits: tested on one real phone only briefly (4 GB, Android 16): the reader's first answer took 2 minutes 38
+seconds while the model loaded and later ones about 45 seconds, and that phone froze the app a few seconds after it
+left the screen whatever the app did. The 5 and 15 minute limits were seen only with shortened limits in a test build. No model too large for its phone was run, so the fixes for Stop and
 the 73-minute answer are shown by tests and on the emulator. Places are found by words and tags, not by meaning.
 1.4.11 has no update check, so its users update by downloading the APK.
 
