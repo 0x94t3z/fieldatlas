@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import xyz.fieldatlas.MainActivity
 import xyz.fieldatlas.R
@@ -20,6 +21,22 @@ import xyz.fieldatlas.R
  */
 class KeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
+
+    // A foreground service keeps the process, not the CPU: with the screen off the phone sleeps and an answer
+    // being written stops until the screen comes back on. Held only while work is running (5 Dec 2026).
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "fieldatlas:research")
+            .apply { setReferenceCounted(false) }
+    }
+
+    private fun awake() {
+        // Bounded, so a hold that is never released cannot drain the battery; every start renews it.
+        runCatching { wakeLock.acquire(WAKE_LIMIT_MILLIS) }
+    }
+
+    private fun asleep() {
+        runCatching { if (wakeLock.isHeld) wakeLock.release() }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -34,6 +51,7 @@ class KeepAliveService : Service() {
             // Work held again since the stop was sent, or a newer start is queued: stay. stopSelfResult only
             // stops when this is the latest request, so a queued start still gets its startForeground.
             if (isIdle()) {
+                asleep()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 if (stopSelfResult(startId)) running = false
             }
@@ -41,8 +59,10 @@ class KeepAliveService : Service() {
         }
         startForeground(NOTIFICATION_ID, notification(this, intent?.getStringExtra(EXTRA_TEXT)))
         running = true
+        awake()
         // The work that asked for this start already ended before it arrived.
         if (isIdle()) {
+            asleep()
             stopForeground(STOP_FOREGROUND_REMOVE)
             if (stopSelfResult(startId)) running = false
         }
@@ -51,6 +71,7 @@ class KeepAliveService : Service() {
     }
 
     override fun onDestroy() {
+        asleep()
         running = false
         super.onDestroy()
     }
@@ -58,6 +79,7 @@ class KeepAliveService : Service() {
     // Swiped away from Recents: the activity and its run are gone, so is the reason to stay.
     override fun onTaskRemoved(rootIntent: Intent?) {
         clearHolds()
+        asleep()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -65,6 +87,7 @@ class KeepAliveService : Service() {
     // Android 15 limits dataSync services to six hours a day and expects them to stop at once.
     override fun onTimeout(startId: Int, fgsType: Int) {
         clearHolds()
+        asleep()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -73,6 +96,8 @@ class KeepAliveService : Service() {
         private const val CHANNEL_ID = "research"
         private const val NOTIFICATION_ID = 1001
         const val ACTION_STOP = "xyz.fieldatlas.action.STOP_KEEPALIVE"
+        // Longer than an answer may run (time limit plus model load) and than a large collection takes to install.
+        private const val WAKE_LIMIT_MILLIS = 2L * 60 * 60 * 1000
         private const val EXTRA_TEXT = "xyz.fieldatlas.extra.KEEPALIVE_TEXT"
 
         // Each piece of work that needs the process holds the service by name and releases it when it
