@@ -92,6 +92,10 @@ Our own checks, not an independent score.
   urgent ones lost the call line.
 - On a 12 GB Android emulator with Qwen3.5 4B: Stop pressed while the model read its prompt left the page idle within
   about 3 seconds, and the next question started at once. The place questions above answered in about a second.
+- On a 4 GB phone with Android 16, with the reader and the travel guides imported from files: answers cited their
+  guides, the first in 2 minutes 38 seconds while the model loaded and later ones in about 45 seconds. The phone froze
+  the app a few seconds after it left the screen, whatever the app did; after that, the line under an answer in progress
+  said to keep the app open. The notification question came once, at the first answer.
 - A model of about one billion parameters was measured, as the report suggested: the published Qwen3.5 0.8B answered
   22.1% of the sealed reader questions correctly, so it is not offered ([details](../../MODELS.md)).
 - The app's tests, the release checks and the Python and website suites pass.

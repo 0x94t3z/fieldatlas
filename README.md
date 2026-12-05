@@ -107,8 +107,9 @@ These are our own measurements, not an independent score. The questions and grad
 - **No live data.** Models and collections are snapshots, so news, prices and opening hours can be
   out of date.
 - **Storage.** The reader with every collection takes about 34 GB.
-- **Tested on** a 6 GB Redmi 13C (Android 13) and Android emulators; 1.4.3 to 1.5.0 on an emulator only. Not
-  yet on a Pixel, GrapheneOS, or a real 8 GB or 12 GB phone.
+- **Tested on** a 6 GB Redmi 13C (Android 13), Android emulators and, briefly for 1.5.0, a 4 GB phone on Android 16;
+  1.4.3 to 1.4.11 on an emulator only. Not yet on a Pixel, GrapheneOS, or a real 8 GB or 12 GB phone. Some phones
+  pause an answer while the app is not on screen; Field Atlas then says to keep it open.
 
 ## Collections
 
