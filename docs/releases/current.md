@@ -41,6 +41,17 @@ Field Atlas answers questions on your Android phone without an internet connecti
   closest passage the search found, marked as not a written answer. A model still working after 15 minutes is stopped
   and its answer is marked unfinished. Time spent loading the model is not counted, up to 10 minutes; a load that runs
   longer counts, so a load that never ends still ends the question.
+- **Everyday health questions are not told to call an emergency number.** "Why is my eye twitching?", "is my rash an
+  allergy or eczema?", "how do I know if a cut is infected?" and "is my headache a migraine or a tension headache?"
+  opened with "Call your local emergency number now", the last one above the altitude sickness guide. A question that
+  asks what something is gets an answer; one that describes a life threat or something swallowed still gets the call
+  line, and "should I worry" questions are still treated as urgent. The altitude and carbon monoxide guides now need a
+  height, or something burning or a closed space, before they are shown for a headache or nausea.
+- **No home tests the model made up.** Where no saved source covers a health question, a way to tell conditions apart
+  at home that the model wrote itself is removed from its answer: a headache answer had told the reader to pinch between
+  the eyebrows to tell a migraine. Sentences that send you to a doctor stay.
+- **An answer keeps going with the screen off.** The phone now stays awake while an answer is being written, and only
+  then, so turning the screen off no longer pauses it.
 - **A phone still on Gemma 4 26B moves to an offered model.** Gemma has not been offered since 1.4.3 because it stalls
   on phones, but a phone that had it kept using it. Where an offered model is installed, the app now uses that and says
   so; otherwise a line in Library asks you to download one. You can switch back.
@@ -67,6 +78,11 @@ Our own checks, not an independent score.
 - 77 questions were asked of 1.4.11, of the first 1.5.0 build and of this one: none of the 47 that ask for no place now
   ends without an answer (the first build: 16), and every place request still gets its list. About 400 more questions
   were checked for how they are routed, and the earlier sets of 108, 30 and 22 answers are unchanged, word for word.
+- 30 everyday health questions were asked with no collection installed, of 1.5.0 and of this build: 6 that opened
+  with "Call your local emergency number now" get an answer, "is my ankle sprained or broken?" keeps its guide under
+  "if this is an emergency", and the other 23 are routed as before. The change to
+  which questions count as first aid was checked against about 8,400 questions labelled urgent or not; none of the
+  urgent ones lost the call line.
 - On a 12 GB Android emulator with Qwen3.5 4B: Stop pressed while the model read its prompt left the page idle within
   about 3 seconds, and the next question started at once. The place questions above answered in about a second.
 - A model of about one billion parameters was measured, as the report suggested: the published Qwen3.5 0.8B answered
