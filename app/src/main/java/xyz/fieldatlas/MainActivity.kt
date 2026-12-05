@@ -72,8 +72,11 @@ class MainActivity : ComponentActivity() {
             }
                 .distinctUntilChanged()
                 .collect { running ->
-                    if (running) KeepAliveService.hold(this@MainActivity, "research")
-                    else KeepAliveService.release(this@MainActivity, "research")
+                    pauseWatch?.cancel()
+                    if (running) {
+                        KeepAliveService.hold(this@MainActivity, "research")
+                        pauseWatch = lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) { watchForPause() }
+                    } else KeepAliveService.release(this@MainActivity, "research")
                 }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -90,7 +93,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             androidx.compose.runtime.CompositionLocalProvider(xyz.fieldatlas.ui.research.LocalReadAloud provides container.readAloud,
                 xyz.fieldatlas.ui.more.LocalAppUpdates provides container.appUpdates,
-                xyz.fieldatlas.ui.library.LocalDownloads provides container.downloads) {
+                xyz.fieldatlas.ui.library.LocalDownloads provides container.downloads,
+                xyz.fieldatlas.ui.research.LocalPausesInBackground provides container.pausesInBackground.collectAsStateWithLifecycle().value) {
             val setupState by setupViewModel.state.collectAsStateWithLifecycle()
             val researchState by researchViewModel.uiState.collectAsStateWithLifecycle()
             val researchBackground by researchViewModel.background.collectAsStateWithLifecycle()
@@ -434,6 +438,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private var benchmarkWasOpened = false
+
+    private var pauseWatch: kotlinx.coroutines.Job? = null
+
+    /** Notices the phone freezing the app while an answer runs off screen (see BackgroundPause). */
+    private suspend fun watchForPause() {
+        var last = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            kotlinx.coroutines.delay(xyz.fieldatlas.ui.research.BackgroundPause.TICK_MILLIS)
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (xyz.fieldatlas.ui.research.BackgroundPause.paused(last, now, container.appVisible)) container.notePausedInBackground()
+            last = now
+        }
+    }
 
     private fun reportUnlessCancelled(area: String, failure: Throwable) {
         if (failure !is kotlinx.coroutines.CancellationException) {

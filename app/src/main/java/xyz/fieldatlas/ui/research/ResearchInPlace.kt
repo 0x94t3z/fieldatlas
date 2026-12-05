@@ -234,8 +234,11 @@ internal fun ResearchTrailStatus(state: ResearchUiState, typicalRange: LongRange
             }
             right?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+        val pauses = LocalPausesInBackground.current
         Text(
             state.waitingFor?.let { "One answer at a time on this phone: this starts when “$it” is saved to History." }
+                ?: "This phone pauses answers when Field Atlas is not on screen. Keep it open until the answer is done."
+                    .takeIf { pauses }
                 ?: typicalRange?.let { "Usually ${usualMinutes(it)} on this phone · keeps going if you switch apps." }
                 ?: "Keeps going if you switch apps. On slower phones an answer takes 2 to 5 minutes.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

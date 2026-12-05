@@ -662,6 +662,16 @@ class AppContainer(context: Context) {
     /** An activity of the app is on screen; a finished download then needs no notification. */
     @Volatile var appVisible: Boolean = false
 
+    private val pausePreferences = appContext.getSharedPreferences("research", Context.MODE_PRIVATE)
+    private val pausesInBackgroundState = kotlinx.coroutines.flow.MutableStateFlow(pausePreferences.getBoolean(PAUSES_IN_BACKGROUND, false))
+    /** This phone once froze the app while it was away and an answer stopped (see BackgroundPause). */
+    val pausesInBackground: kotlinx.coroutines.flow.StateFlow<Boolean> = pausesInBackgroundState
+    fun notePausedInBackground() {
+        if (pausesInBackgroundState.value) return
+        pausePreferences.edit().putBoolean(PAUSES_IN_BACKGROUND, true).apply()
+        pausesInBackgroundState.value = true
+    }
+
     /** Every download Library offers (models, collections, the voice), one at a time and the rest in line. */
     val downloads: xyz.fieldatlas.assets.AppDownloads by lazy {
         xyz.fieldatlas.assets.AppDownloads(appContext, backgroundDownloads, readAloud.natural,
@@ -780,6 +790,7 @@ class AppContainer(context: Context) {
         /** The published app's id; a debug build has another and no listed APK can update it. */
         const val RELEASE_PACKAGE = "xyz.fieldatlas"
         const val PROMPTED_VERSION = "prompted-version"
+        const val PAUSES_IN_BACKGROUND = "pauses-in-background"
         fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }

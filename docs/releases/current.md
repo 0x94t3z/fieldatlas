@@ -51,7 +51,11 @@ Field Atlas answers questions on your Android phone without an internet connecti
   at home that the model wrote itself is removed from its answer: a headache answer had told the reader to pinch between
   the eyebrows to tell a migraine. Sentences that send you to a doctor stay.
 - **An answer keeps going with the screen off.** The phone now stays awake while an answer is being written, and only
-  then, so turning the screen off no longer pauses it.
+  then, so turning the screen off no longer pauses it on phones that let apps work in the background.
+- **Some phones pause answers when you switch apps.** On a 4 GB test phone, the phone's own power manager froze Field
+  Atlas a few seconds after it left the screen, and the answer stopped until the app was opened again. The app cannot
+  prevent this. It now notices it, and on such a phone the line under an answer in progress says to keep Field Atlas
+  open instead of promising that it keeps going.
 - **A phone still on Gemma 4 26B moves to an offered model.** Gemma has not been offered since 1.4.3 because it stalls
   on phones, but a phone that had it kept using it. Where an offered model is installed, the app now uses that and says
   so; otherwise a line in Library asks you to download one. You can switch back.
@@ -91,8 +95,9 @@ Our own checks, not an independent score.
 
 ## Good to know
 
-- **Not tested on a real phone.** Everything above was checked on an emulator. The reader has not been timed on a
-  phone, and the 5 and 15 minute limits were seen only with shortened limits in tests.
+- **Tested briefly on one real phone.** A 4 GB phone ran the reader with collections imported from files: the first
+  answer took 2 min 38 s while the model loaded, later ones about 45 s. Everything else was checked on an emulator,
+  and the 5 and 15 minute limits were seen only with shortened limits in tests.
 - **This is build 35.** Builds 33 and 34 of 1.5.0 were published first; build 35 replaces them with the fixes above. In
   1.5.0, More, "Check for updates" offers it.
 - **The report's own setup was not reproduced.** No model too large for its phone was run, so the fixes for Stop and
