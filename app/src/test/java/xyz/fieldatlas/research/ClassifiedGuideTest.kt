@@ -37,4 +37,14 @@ class ClassifiedGuideTest {
         assertTrue(guideShown("is tap water safe to drink in mexico city") != "safe-drinking-water")
         assertEquals(null, guideShown("my grandad had a stroke back in 1998, his smile went crooked and his arm was weak"))
     }
+
+    @Test fun everydaySignsNeedTheGuidesSettingFromIt() {
+        // 5 Dec 2026: read as altitude sickness and carbon monoxide, with nothing about height or anything burning.
+        assertTrue(guideShown("Is my headache a migraine or a tension headache?") != "altitude-sickness")
+        assertTrue(guideShown("I feel nauseous and have a headache") != "carbon-monoxide")
+        // The labelled cases that need the setting say it.
+        assertEquals("altitude-sickness", guideShown("ski resort way up high, woke in the night gasping, heart pounding, splitting headache cant sleep"))
+        assertEquals("carbon-monoxide",
+            guideShown("every time i sit in the campervan with the diesel heater on i get dizzy and sick, and the dog is really sleepy"))
+    }
 }

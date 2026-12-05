@@ -177,4 +177,17 @@ class GuideAnswerCheckTest {
         assertFalse(GuideAnswerCheck.learning("my uncle dropped while carrying boxes, just a snorty gasp every 8 seconds, do i start cpr"))
         assertFalse(GuideAnswerCheck.learning("who painted girl with a pearl earring"))
     }
+
+    @Test fun askingWhatSomethingIsIsNotSomeoneHurtNow() {
+        for (q in listOf("Why is my eye twitching?", "how do I know if a cut is infected?", "Is my rash an allergy or eczema?",
+            "my stomach hurts after eating, is it food poisoning or indigestion?", "is my ankle sprained or broken?")) {
+            assertFalse(q, GuideAnswerCheck.firstAidQuestion(q))
+        }
+        // Something swallowed or a life threat still counts, however it is asked.
+        assertTrue(GuideAnswerCheck.firstAidQuestion("my flatmate drank a mouthful of nicotine e-liquid by mistake, now hes sick and sweaty, is it serious or not?"))
+        assertTrue(GuideAnswerCheck.firstAidQuestion("my hand tingles hours after i touched a live wire, should i worry"))
+        // A guide still opens for it, with "if this is an emergency" rather than "now".
+        assertFalse(GuideAnswerCheck.callLine("is my ankle sprained or broken?", guideId = "fractures-sprains", cautious = true).contains("now**"))
+        assertTrue(GuideAnswerCheck.firstAidQuestion("goose egg on babys head after falling out of the high chair, should i worry"))
+    }
 }

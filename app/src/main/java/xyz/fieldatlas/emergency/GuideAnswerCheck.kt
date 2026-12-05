@@ -63,10 +63,18 @@ object GuideAnswerCheck {
         // "How deep do you push for CPR, just want to know before my course": learning, not someone hurt now (22 Oct device check:
         // the small models gave the no-guide reply instead of an answer).
         if (GENERAL.containsMatchIn(q) && !describesLifeThreat(question)) return false
+        // "Why is my eye twitching?", "is my rash an allergy or eczema?": asking what something is, not someone hurt now. These
+        // got "Call your local emergency number now" (5 Dec 2026). None of the labelled urgent messages is worded this way
+        // without a life threat or something swallowed, which still count.
+        if (asksWhatItIs(question)) return false
         return EmergencyGuideMatch.describesFirstAidSituation(question) || describesLifeThreat(question) || swallowedSomething(question) ||
             (EMERGENCY_MEDICINE.containsMatchIn(q) || HEALTH_SIGN.containsMatchIn(q)) && SITUATION.containsMatchIn(q) && !STUDY.containsMatchIn(q) &&
                 !EXPLAINING.containsMatchIn(q)
     }
+
+    /** Asking what something is ("is my ankle sprained or broken?"), with no life threat and nothing swallowed. */
+    private fun asksWhatItIs(question: String): Boolean =
+        ASKS_WHAT_IT_IS.containsMatchIn(question.lowercase(Locale.ROOT).replace('’', '\'')) && !describesLifeThreat(question) && !swallowedSomething(question)
 
     /** Someone has swallowed medicine, a chemical, a battery or a plant ("took a whole packet of paracetamol"). */
     fun swallowedSomething(question: String): Boolean {
@@ -92,7 +100,7 @@ object GuideAnswerCheck {
             // A small model's answer cannot be trusted to say how urgent it is: any first-aid situation opens with "now" unless
             // it is minor or a general question. Sets 53-54: the rules kept missing new wordings of serious signs.
             cautious && (firstAidQuestion(question) || guideId != null && SITUATION.containsMatchIn(question.lowercase(Locale.ROOT)) &&
-                !routinePreparation(question)) &&
+                !routinePreparation(question) && !asksWhatItIs(question)) &&
                 !minor(question) && !GENERAL.containsMatchIn(question.lowercase(Locale.ROOT).replace('’', '\'')) &&
                 !EXPLAINING.containsMatchIn(question.lowercase(Locale.ROOT)) ||
             // A life-threat guide matched for someone in the situation (set 53: a sting with a hoarse voice and a swelling face
@@ -360,6 +368,11 @@ object GuideAnswerCheck {
     private val UNDER_WAY = Regex("\\b(now|right now|urgent\\w*|already|drank|drunk|been drinking|sick|ill|unwell|vomit\\w*|being sick|throwing up|" +
         "diarrh\\w*|cramps?|fever\\w*|stuck|trapped|stranded|lost|ran out|run out|running out|no (clean |safe |drinking )?water|cut off|flood\\w*|" +
         "earthquake|hurricane|storm|outage|boil (water )?(notice|advisory)|contaminat\\w*)\\b")
+    private val ASKS_WHAT_IT_IS = Regex(
+        "^\\s*why (?:is|are|does|do) my\\b|" +
+            "^\\s*how (?:do|can) (?:i|you) (?:know|tell) (?:if|whether) (?:i have|i've got|ive got|it'?s|it is|my|a|an|the|this)\\b(?! (?:serious|bad|an emergency))|" +
+            "(?:^|[,.;]\\s*)(?:is|are) (?:my|this|it|these)\\b[^?.!,]{0,60}\\b(?:a |an )?(?:[\\w-]+ )?[\\w-]+ or (?:a |an |just )?(?:[\\w-]+ )?[\\w-]+\\s*\\??\\s*$",
+    )
     private val SITUATION = Regex("\\b(my|our|i|i'm|im|he|she|he's|she's|hes|shes|they|we|someone|somebody|friend|baby|son|daughter|kid|child|toddler|just|now|ago)\\b")
     private val STUDY = Regex("\\b(exam|essay|homework|study|studying|quiz|course|class|lecture|novel|film|movie|story|in general)\\b")
 }

@@ -880,6 +880,25 @@ object EmergencyGuideMatch {
      */
     fun rulesOut(guideId: String, question: String): Boolean = ruledOut(guideId, withoutExpiry(question))
 
+    /**
+     * Whether the learned reading's guide [guideId] lacks what the question must say for it, where the guide's signs are
+     * everyday ones. A headache is altitude sickness only up high: "is my headache a migraine or a tension headache?" read
+     * as altitude sickness and was shown that guide with the call line (5 Dec 2026). Nausea and a headache are carbon
+     * monoxide only with something burning or a closed space: "I feel nauseous and have a headache" read as poisoning by it.
+     * Other guides' settings are not applied to the learned reading: on the labelled sets they only removed right guides
+     * ("my earlobes went hard and white at the bus stop", a scree fall on a hut trip).
+     */
+    fun classifierLacksContext(guideId: String, asked: String): Boolean = withoutExpiry(asked).let { question ->
+        when (guideId) {
+            "altitude-sickness" -> requiredContext.getValue(guideId).let { !it.containsMatchIn(question) && !upHigh.containsMatchIn(question) }
+            "carbon-monoxide" -> !fuelSource.containsMatchIn(question) && !closedSpace.containsMatchIn(question) &&
+                !namesCarbonMonoxide.containsMatchIn(question)
+            else -> false
+        }
+    }
+    private val namesCarbonMonoxide = Regex("(?i)\\b(?:carbon monoxide|co (?:alarm|detector|poisoning)|fumes|gas|heaters?|stoves?|fires?|engines?|campervan|motorhome|rv)\\b")
+    private val upHigh = Regex("(?i)\\b(?:way up|up high|high up|ski (?:resort|lodge|slope)s?|pass at|plateau|base camp|hut)\\b")
+
     private fun ruledOut(guide: EmergencyGuide, question: String): Boolean = ruledOut(guide.id, question)
 
     private fun ruledOut(id: String, question: String): Boolean = when (id) {
