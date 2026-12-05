@@ -881,6 +881,13 @@ class OnDeviceRegexTest {
         "AssetPresentation.kt" to "^CC-(BY(?:-SA|-NC|-ND)*)-(\\d\\.\\d)\$",
         "EmergencyNumbers.kt" to "\\b\\p{Lu}[\\p{L}.]+,\\s*\$",
         "EmergencyGuideMatch.kt" to "[a-z]+",
+        "AnswerChecks.kt" to "(?i)\\b(?:headaches?|migraines?|pains?|aches?|aching|fevers?|rash(?:es)?|cough\\w*|symptoms?|sick|ill(?:ness)?|nause\\w*|vomit\\w*|diarrh?o?ea|infect\\w*|injur\\w*|sprain\\w*|bites?|stings?|allerg\\w*|diagnos\\w*|diseases?|disorders?|dizz\\w*|faint\\w*|swell\\w*|swollen|bleed\\w*|burns?|lumps?|sore|stroke|heart attack|diabet\\w*|asthma|pregnan\\w*|flu|influenza|colds?|covid\\w*|virus\\w*|eczema|tinnitus|anxiety|cramps?|tired\\w*|fatigue)\\b",
+        "AnswerChecks.kt" to "(?i)\\bself[- ]?tests?\\b|\\bif\\b[^.!?]{0,160}?\\b(?:it(?:'s|’s| is)|you(?:'ve|’ve| have))\\s+(?:most |very )?(?:likely|probably)\\b(?!\\s+(?:best|better|wise|wiser|safe|safest|safer|sensible|worth|time|fine|okay|ok|nothing|not)\\b)|\\bif\\b[^.!?]{0,160}?\\byou\\s+(?:most |very )?(?:likely|probably)\\s+have\\b",
+        "AnswerChecks.kt" to "(?i)\\b(?:ways? to tell|tell (?:them|the two|it|these|those) apart|tell the difference|tell (?:if|whether) (?:it|you)|points? (?:towards?|to) (?:the |a |an )?[\\p{L}-]+(?: [\\p{L}-]+)? rather than|(?:another|a key|the main|one|a useful|a good) (?:clue|giveaway) is)\\b",
+        "AnswerChecks.kt" to "(?i)\\b(?:call|dial|phone|ring|emergency|ambulance|urgent\\w*|hospital|doctor|clinic|a&e|112|911|999|000)\\b",
+        "EmergencyGuideMatch.kt" to "(?i)\\b(?:carbon monoxide|co (?:alarm|detector|poisoning)|fumes|gas|heaters?|stoves?|fires?|engines?|campervan|motorhome|rv)\\b",
+        "EmergencyGuideMatch.kt" to "(?i)\\b(?:way up|up high|high up|ski (?:resort|lodge|slope)s?|pass at|plateau|base camp|hut)\\b",
+        "GuideAnswerCheck.kt" to "^\\s*why (?:is|are|does|do) my\\b|^\\s*how (?:do|can) (?:i|you) (?:know|tell) (?:if|whether) (?:i have|i've got|ive got|it'?s|it is|my|a|an|the|this)\\b(?! (?:serious|bad|an emergency))|(?:^|[,.;]\\s*)(?:is|are) (?:my|this|it|these)\\b[^?.!,]{0,60}\\b(?:a |an )?(?:[\\w-]+ )?[\\w-]+ or (?:a |an |just )?(?:[\\w-]+ )?[\\w-]+\\s*\\??\\s*$",
     )
 
     @Test

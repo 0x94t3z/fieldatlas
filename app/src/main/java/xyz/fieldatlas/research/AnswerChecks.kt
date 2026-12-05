@@ -268,9 +268,21 @@ object AnswerChecks {
      * For dehydration, diarrhoea or water treatment, a kitchen-measure amount of sugar, salt, soda
      * or bleach goes too unless the same amount is in [sources]: the model once gave a rehydration
      * drink one sixth of the sugar it needs and credited the WHO.
+     *
+     * For a health question, a way to tell at home which condition someone has goes too unless a
+     * source describes one: the reader, with no sources, told a headache question that pinching
+     * between the eyebrows tells a migraine from a tension headache (5 Dec 2026), a test it made up.
      */
     fun removeDoses(text: String, question: String, sources: List<Evidence> = emptyList()): String {
         val aboutMedicine = medicineWord.containsMatchIn(question)
+        val aboutHealth = aboutMedicine || healthWord.containsMatchIn(question)
+        val sourcesTest = sources.any { homeDiagnosis.containsMatchIn(it.text) }
+        // A sentence that sends someone for help stays whatever else it says: "if their face droops it is likely a stroke: call 112".
+        // With no source at all, the model's own rule for telling two conditions apart goes too: "a fever lasting more than
+        // three days points toward the flu rather than a cold" was the reader's invention (5 Dec 2026).
+        fun isHomeTest(sentence: String) = aboutHealth && !sourcesTest &&
+            (homeDiagnosis.containsMatchIn(sentence) || sources.isEmpty() && tellsApart.containsMatchIn(sentence)) &&
+            !seekHelp.containsMatchIn(sentence)
         fun isDose(sentence: String) = doseAmount.findAll(sentence).any { m ->
             m.groupValues[1].lowercase() in medicineUnits || aboutMedicine || medicineWord.containsMatchIn(sentence)
         }
@@ -281,6 +293,7 @@ object AnswerChecks {
         var quotes = false
         var removedDose = false
         var removedRecipe = false
+        var removedTest = false
         val kept = text.lines().mapNotNull { line ->
             val trimmed = line.trim()
             // A saved source is quoted word for word under its heading; any other heading ("Model explanation")
@@ -289,18 +302,41 @@ object AnswerChecks {
             else if (otherHeading.matches(trimmed)) quotes = false
             val body = trimmed.replace(Regex("^(?:[-*•+]|\\d+[.)])\\s+"), "")
             val quoted = body.startsWith(">") || body.startsWith("\"") || body.startsWith("“")
-            if ((quotes && quoted) || !(isDose(line) || isRecipe(line))) return@mapNotNull line
+            if ((quotes && quoted) || !(isDose(line) || isRecipe(line) || line.split(sentenceEnd).any(::isHomeTest))) return@mapNotNull line
             val sentences = line.split(sentenceEnd)
-            val rest = sentences.filterNot { isDose(it) || isRecipe(it) }
+            val rest = sentences.filterNot { isDose(it) || isRecipe(it) || isHomeTest(it) }
             if (sentences.any(::isDose)) removedDose = true
             if (sentences.any(::isRecipe)) removedRecipe = true
+            if (sentences.any(::isHomeTest)) removedTest = true
             // A list item or line that was only an amount goes; "1. Take 400 mg." leaves no step.
             rest.joinToString(" ").takeIf { it.trim().trimStart('-', '*', '•').trim().replace(Regex("^\\d+[.)]\\s*"), "").any(Char::isLetter) }
         }
-        if (!removedDose && !removedRecipe) return text
+        if (!removedDose && !removedRecipe && !removedTest) return text
         return kept.joinToString("\n").trimEnd() + listOfNotNull(DOSE_NOTE.takeIf { removedDose }, RECIPE_NOTE.takeIf { removedRecipe })
             .joinToString("") { "\n\n$it" }
     }
+
+    // Symptoms and conditions a question asks about, beside the medicine words.
+    private val healthWord = Regex(
+        "(?i)\\b(?:headaches?|migraines?|pains?|aches?|aching|fevers?|rash(?:es)?|cough\\w*|symptoms?|sick|ill(?:ness)?|nause\\w*|" +
+            "vomit\\w*|diarrh?o?ea|infect\\w*|injur\\w*|sprain\\w*|bites?|stings?|allerg\\w*|diagnos\\w*|diseases?|disorders?|" +
+            "dizz\\w*|faint\\w*|swell\\w*|swollen|bleed\\w*|burns?|lumps?|sore|stroke|heart attack|diabet\\w*|asthma|pregnan\\w*|" +
+            "flu|influenza|colds?|covid\\w*|virus\\w*|eczema|tinnitus|anxiety|cramps?|tired\\w*|fatigue)\\b",
+    )
+    // A way to tell at home which condition it is: "a simple self-test", "if you can pinch ..., it is likely a migraine".
+    private val homeDiagnosis = Regex(
+        "(?i)\\bself[- ]?tests?\\b|" +
+            "\\bif\\b[^.!?]{0,160}?\\b(?:it(?:'s|’s| is)|you(?:'ve|’ve| have))\\s+(?:most |very )?(?:likely|probably)\\b" +
+            // "it is probably best to see a doctor" or "probably safe to treat at home" is advice, not a diagnosis.
+            "(?!\\s+(?:best|better|wise|wiser|safe|safest|safer|sensible|worth|time|fine|okay|ok|nothing|not)\\b)|" +
+            "\\bif\\b[^.!?]{0,160}?\\byou\\s+(?:most |very )?(?:likely|probably)\\s+have\\b",
+    )
+
+    private val tellsApart = Regex(
+        "(?i)\\b(?:ways? to tell|tell (?:them|the two|it|these|those) apart|tell the difference|tell (?:if|whether) (?:it|you)|" +
+            "points? (?:towards?|to) (?:the |a |an )?[\\p{L}-]+(?: [\\p{L}-]+)? rather than|(?:another|a key|the main|one|a useful|a good) (?:clue|giveaway) is)\\b",
+    )
+    private val seekHelp = Regex("(?i)\\b(?:call|dial|phone|ring|emergency|ambulance|urgent\\w*|hospital|doctor|clinic|a&e|112|911|999|000)\\b")
 
     private val otherHeading = Regex("^(?:#{1,6}\\s+.+|\\*\\*[^*]{1,60}\\*\\*:?|[A-Z][^.!?]{0,60}:)$")
 
