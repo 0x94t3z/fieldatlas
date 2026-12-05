@@ -10,14 +10,18 @@ Field Atlas answers questions on your Android phone without an internet connecti
 - **Places are listed without waiting for the model.** "Vegan restaurants in Haparanda" and "chinese restaurants in
   Haparanda" waited for the model in 1.4.11. Restaurants, cafés and bars in a named town are now read straight from the
   saved listings, also when the question names a cuisine or a food: "restaurants in Haparanda that serve salads",
-  "where can I get falafel in Haparanda", "best pizza in Rome". About 100 foods and drinks are known by name; another
-  food is looked up in the Encyclopedia.
-- **A plain answer when nothing is listed.** Where no saved listing matches, the answer says so and shows the town's
-  places to eat, instead of a model's guess. With no place collection on the phone, it says that and names the
-  collections to add.
+  "where can I get falafel in Haparanda", "best pizza in Rome", and essentials asked for plainly: "ATMs in Tokyo",
+  "train station in Kiruna". About 100 foods and drinks are known by name; another food is looked up in the
+  Encyclopedia. A question that names a medicine, a doctor, a ferry or a food without asking for a place ("which
+  medicine should I take for a headache?", "best wine in France") goes to the model as before.
+- **A plain answer when nothing is listed.** Where no saved listing matches a request for places to eat or stay, or for
+  an essential in a town the collections know, the answer says so and shows the town's places to eat, instead of a
+  model's guess. With no place collection on the phone, it says that and names the collections to add. Someone hurt
+  who asks for a hospital no listing names gets the first-aid answer, not only that nothing is listed.
 - **"In short", after the list.** With the reader model, a short note is written under a list of places once the list
-  is on screen. Every sentence of it is checked against the listing of the place it names: its numbers, its address,
-  its street, and "vegan" for the place itself only where the listing says fully vegan. A sentence that fails is
+  is on screen. Every sentence of it is checked against the listing of the place it names: its numbers and opening
+  times, its address, its street, the foods and cuisines it names, and "vegan" for the place itself only where the
+  listing says fully vegan; every place a sentence names must be one it cites. A sentence that fails is
   dropped, and the card says "Nothing to add from these listings." when none is left. A bar shows how far the model
   has read. Lists of hospitals, pharmacies and other essentials get no note.
 - **A reader model is the default.** Setup now recommends the Qwen3.5 2B reader on every phone: Qwen3.5 2B trained
@@ -30,12 +34,13 @@ Field Atlas answers questions on your Android phone without an internet connecti
   need no model show at once.
 - **What the app is reading can be opened.** The best match and the sources listed while an answer is prepared open
   the whole passage when tapped.
-- **Stop works while the model reads.** Stop was heard only between steps of the model's reading, so with a model too
-  large for the phone it did nothing. It is now heard inside each step, as is the guard that ends an answer after
-  three minutes without progress.
-- **A slow model is stopped.** A model that has written nothing after 5 minutes is stopped, and the page shows the
-  closest passage the search found, marked as not a written answer. A model still writing after 15 minutes is stopped
-  and its answer is marked unfinished.
+- **Stop works while the model reads.** A prompt is read in one long step, and Stop reached the model only after that
+  step had ended, so on a slow phone it did nothing for minutes, and the next question waited too. Stop now reaches the
+  model as soon as it is pressed, and the model stops at its next batch.
+- **A slow model is stopped.** A model that has not begun its answer after 5 minutes is stopped, and the page shows the
+  closest passage the search found, marked as not a written answer. A model still working after 15 minutes is stopped
+  and its answer is marked unfinished. Time spent loading the model is not counted, up to 10 minutes; a load that runs
+  longer counts, so a load that never ends still ends the question.
 - **A phone still on Gemma 4 26B moves to an offered model.** Gemma has not been offered since 1.4.3 because it stalls
   on phones, but a phone that had it kept using it. Where an offered model is installed, the app now uses that and says
   so; otherwise a line in Library asks you to download one. You can switch back.
@@ -54,9 +59,16 @@ Our own checks, not an independent score.
 - The reader's notes were read against their listings on 36 place questions, three runs each. The first reading found
   a restaurant given its neighbour's address, a place with vegan options called a vegan restaurant, and a misspelled
   street. The checks were tightened until none of the 71 notes shown had such a mistake.
-- The same 66 questions gave the same answers, word for word, before and after the time limit was added.
-- On a 12 GB Android emulator: the place questions above answered in about a second; Stop ended a run in about a
-  second; a model stopped in the middle of reading left the next question free to use it.
+- Three independent reviews of the code before this build. The first found that ordinary questions naming a medicine,
+  a ferry or a food were answered "No saved place listing matches this", that Stop did not reach a model reading its
+  prompt, and that some wrong statements passed the note checks. The second, of the fixes, found that a first version
+  stopped treating "I need a pharmacy in Lisbon" and past-tense emergencies ("my wallet was stolen, is there a police
+  station in Rome") as requests, and that a model load that never ended was no longer timed out. All were fixed.
+- 77 questions were asked of 1.4.11, of the first 1.5.0 build and of this one: none of the 47 that ask for no place now
+  ends without an answer (the first build: 16), and every place request still gets its list. About 400 more questions
+  were checked for how they are routed, and the earlier sets of 108, 30 and 22 answers are unchanged, word for word.
+- On a 12 GB Android emulator with Qwen3.5 4B: Stop pressed while the model read its prompt left the page idle within
+  about 3 seconds, and the next question started at once. The place questions above answered in about a second.
 - A model of about one billion parameters was measured, as the report suggested: the published Qwen3.5 0.8B answered
   22.1% of the sealed reader questions correctly, so it is not offered ([details](../../MODELS.md)).
 - The app's tests, the release checks and the Python and website suites pass.
@@ -64,7 +76,9 @@ Our own checks, not an independent score.
 ## Good to know
 
 - **Not tested on a real phone.** Everything above was checked on an emulator. The reader has not been timed on a
-  phone, and the 5 and 15 minute limits were seen only with shortened limits in a test build.
+  phone, and the 5 and 15 minute limits were seen only with shortened limits in tests.
+- **This is build 35.** Builds 33 and 34 of 1.5.0 were published first; build 35 replaces them with the fixes above. In
+  1.5.0, More, "Check for updates" offers it.
 - **The report's own setup was not reproduced.** No model too large for its phone was run, so the fixes for Stop and
   for the 73-minute answer are shown by tests and on the emulator, not on that phone.
 - **Places are found by their words and tags, not by meaning.** "Somewhere light for lunch" does not find a place
@@ -73,14 +87,14 @@ Our own checks, not an independent score.
   right. Hours and tags can be out of date.
 - **The reader answers only from your saved passages.** Where none answers, it says so. Qwen3.5 2B and 4B, which also
   answer from what they know, stay available.
-- **A slow phone with a long file.** An answer that would have arrived after more than 5 minutes is now replaced by
-  the closest passage.
+- **A slow phone with a long file.** An answer whose model has not begun after 5 minutes is replaced by the closest
+  passage.
 - **Answers can be wrong.** Nothing here is medical advice. In an emergency, call your local emergency number.
 
 ## Install
 
 1. Download `fieldatlas.apk` below (Android 13 or later, arm64). `fieldatlas.apk.sha256` lets you check it.
-2. Open it and allow the installation. It updates 1.4.11 and keeps your data.
+2. Open it and allow the installation. It updates 1.4.11 or an earlier build of 1.5.0 and keeps your data.
 
 ## More detail
 

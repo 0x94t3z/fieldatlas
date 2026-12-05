@@ -213,10 +213,10 @@ These keep the pool going:
 A payment counts in the calendar month (UTC) in which it is queued. If a payment is refused because a monthly limit
 was reached, ask and it will be checked again in a later month. Maintainers are not paid from the pool.
 
-In December 2026 the maintainer queued payments outside these limits: 20,000,000 ATLAS to each of the nine builders
-whose models passed the gate on poidh bounty #45, as thanks; 70,000,000 ATLAS to one contributor for two tasks that
-were due in January and February; and the 20,000,000 ATLAS reward for issue #38, which fell in the same month. They
-do not change the limits above.
+In December 2026 the maintainer paid outside these limits: 20,000,000 ATLAS to each of the nine builders whose models
+passed the gate on poidh bounty #45, as thanks; 70,000,000 ATLAS to one contributor for two tasks that would have been
+due in January and February; and the 20,000,000 ATLAS reward for issue #38, which fell in the same month. They do not
+change the limits above.
 
 ### Every payment is public
 
