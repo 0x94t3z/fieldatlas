@@ -334,8 +334,12 @@ class ResearchOrchestrator(
      * dead end.
      */
     private fun withListedFood(question: String, core: Flow<ResearchEvent>): Flow<ResearchEvent> {
+        // "Where can I get water in the desert, we are lost" is no request for a restaurant.
+        if (xyz.fieldatlas.emergency.GuideAnswerCheck.firstAidQuestion(question)) return core
         val thing = VenueLookup.soughtThing(question) ?: return core
         return flow {
+            // Read inside the flow, on the research worker, and only for a question that asks where to get something.
+            if (readsUrgent(question)) { emitAll(core); return@flow }
             var shown = ""
             core.collect { event ->
                 when (event) {
@@ -835,9 +839,13 @@ class ResearchOrchestrator(
             // A follow-up read as a name the earlier answer gave is about that name; the earlier answer's own
             // passages then follow the new search instead of leading it.
             val carriedAhead = topic == null || !FollowUp.namesSubject(question, topic.earlier)
-            val placesOnly = attachments.isEmpty() && VenueLookup.isPlaceLookup(question)
-            val technicalFocus = if (attachments.isEmpty()) TechnicalRuleFocus.from(question) else null
             val destinations = if (includeLibrary && attachments.isEmpty()) retriever.destinations(question) else emptyList()
+            // Only the place collections are read for a request for venues or food, or for an essential in a town they know.
+            // "Toilets in Japan" or "police in Thailand" may be asking about the country, so every collection is read
+            // (5 Dec 2026 audit); a listing that answers still shows (VenueLookup.answer below).
+            val placesOnly = attachments.isEmpty() && VenueLookup.isPlaceLookup(question) &&
+                (destinations.isNotEmpty() || VenueLookup.asksForVenueOrFood(question))
+            val technicalFocus = if (attachments.isEmpty()) TechnicalRuleFocus.from(question) else null
             // Something to read at once, before the full search over every collection (2.6 s on the Mac, several times
             // that on a phone): the question's subject or year's event, looked up by its title in milliseconds. The best
             // apps "show the user a search result from the local database immediately" (Vitalik Buterin, 31 Oct 2026).
@@ -1249,8 +1257,12 @@ class ResearchOrchestrator(
             // No listing matched a request for businesses: which exist and open changes, so the model's memory is no
             // answer. The run says so plainly and shows the places to eat the town's listings do name.
             val listed = if (attachments.isEmpty()) VenueLookup.answer(question, evidence) else null
+            // Someone hurt asking for a hospital no listing names is not told only that nothing is listed: the run goes on
+            // to the first-aid route it would have taken (5 Dec 2026 audit).
+            // An essential asked for where no collection knows the town is left to the model too ("toilets in Japan").
             if (listed != null || attachments.isEmpty() && includeLibrary && VenueLookup.asksForBusinesses(question) &&
-                VenueLookup.onlyListings(evidence)) {
+                VenueLookup.onlyListings(evidence) && !xyz.fieldatlas.emergency.GuideAnswerCheck.firstAidQuestion(question) &&
+                (destinations.isNotEmpty() || VenueLookup.asksForVenueOrFood(question) || retriever.hasPlaceListings() == false)) {
                 emitAll(listingEvents(listed, question, destinations, candidateLimit, startedAt, retrievalFinishedAt))
                 return@flow
             }

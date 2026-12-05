@@ -19,13 +19,27 @@ object ListingNote {
     private val veganPlace = Regex("(?i)(?:\\b(?:fully|entirely|completely|all)|100%)[- ]vegan\\b|\\b(?:is|are) vegan\\b|" +
         "\\bvegan[- ](?:restaurants?|caf[eé]s?|places?|baker(?:y|ies)|shops?|bistros?|bars?|eater(?:y|ies)|spots?|joints?|diners?|stalls?|hotels?|hostels?)\\b")
     private val placeLine = Regex("(?m)^Place: (.+)$")
+    private val destinationLine = Regex("(?m)^Destination: (.+)$")
+    // Lines about the listing rather than the place: a revision date backs no "26 seats".
+    private val aboutTheListing = Regex("(?im)^(?:Source page revision|Map data snapshot|Listing last checked|Latitude|Longitude|Local name):.*$")
+    // A sentence that says what a place does not have or do is not checked against what its listing does say, so it is
+    // not shown: "Max has no vegan options" was kept on 5 Dec 2026.
+    // "No. 10 Cochrane Street" is an address, not a negation.
+    private val negation = Regex("(?i)\\bno\\b(?!\\.?\\s*\\d)|\\b(?:not|never|none|nothing|without|cannot)\\b|n['’]t\\b")
+    private val dayWord = Regex("(?i)\\b(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|weekdays?|weekends?|daily|every day)\\b")
+    // Kinds of cooking and diets a note may say a place offers; each must be in that place's own listing.
+    private val cuisineWord = Regex("(?i)\\b(?:chinese|japanese|thai|indian|italian|mexican|korean|vietnamese|french|greek|turkish|" +
+        "lebanese|ethiopian|spanish|american|mediterranean|middle eastern|african|asian|western|nepal(?:i|ese)|indonesian|" +
+        "malaysian|persian|swedish|finnish|nordic|scandinavian|german|portuguese|brazilian|peruvian|caribbean|filipino|" +
+        "russian|polish|georgian|moroccan|tex[- ]mex|cantonese|sichuan|szechuan|vegetarian|halal|kosher|gluten[- ]free|organic)\\b")
+    private val clockHour = Regex("(?i)\\b(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?\\s?m\\b\\.?")
     private val addressLine = Regex("(?m)^Address: (.+)$")
-    private val cuisineLine = Regex("(?m)^Cuisine: (.+)$")
     // A listing's own field labels and map position read as noise in a sentence ("is a local name", "at latitude 38.66").
     private val fieldTalk = Regex("(?i)\\b(?:latitude|longitude|coordinates?|local name|map data|snapshot|listing (?:last )?check\\w*)\\b|-?\\d{1,3}\\.\\d{4,}")
     private val bullet = Regex("^\\s*(?:[-*•–]|\\d{1,2}[.)])\\s+")
     // A sentence ends before a capital or a citation, and always after a citation: the next may open with "nomVnom Bistro".
-    private val sentenceEnd = Regex("(?<=[.!?])\\s+(?=\\p{Lu}|\\[)|(?<=][.!?])\\s+")
+    // A citation after a full stop belongs to the sentence before it ("open until 10 p.m. [S1].").
+    private val sentenceEnd = Regex("(?<=[.!?])\\s+(?=\\p{Lu})|(?<=][.!?])\\s+")
     private val closingCitations = Regex("((?:\\s*\\[S\\d+])+)\\s*[.!?]?\\s*$")
     private val ended = Regex("[.!?]$")
 
@@ -41,18 +55,42 @@ object ListingNote {
     private fun nameIn(listing: Evidence): Regex? = plain(placeName(listing)).split(' ').filter(String::isNotEmpty).takeIf { it.isNotEmpty() }
         ?.joinToString("[^\\p{L}\\p{N}]+", "(?i)(?<![\\p{L}\\p{N}])", "(?![\\p{L}\\p{N}])") { Regex.escape(it) }?.let(::Regex)
 
-    /** What the listings say, read once for a note: each place's own words, and what the others are called and serve. */
-    private class Listed(val listings: List<Evidence>, question: String) {
-        val asked = words(question)
-        val cuisines = listings.flatMap { cuisineLine.find(it.text)?.groupValues?.get(1)?.let(::words).orEmpty() }.toSet()
+    /**
+     * What the listings say, read once for a note: each place's own words, and where the places are. The town may be named
+     * freely; any other name, street or kind of food must come from the listing of the place it is said of. Until 5 Dec
+     * 2026 every word of the question was allowed too, so "Max serves Chinese food" passed under "chinese restaurants in
+     * haparanda" although nothing listed is Chinese.
+     */
+    private class Listed(val listings: List<Evidence>) {
+        val towns = listings.flatMap { place ->
+            words(destinationLine.find(place.text)?.groupValues?.get(1).orEmpty()) + words(place.title.substringBefore(" — ", ""))
+        }.toSet()
         private val names = listings.associateWith(::nameIn)
         private val own = HashMap<Evidence, Set<String>>()
         fun named(place: Evidence): Regex? = names[place]
-        fun backing(place: Evidence) = place.title + "\n" + place.text
+        fun backing(place: Evidence) = place.title + "\n" + aboutTheListing.replace(place.text, "")
         fun own(place: Evidence) = own.getOrPut(place) { words(backing(place)) }
         /** [text] without the listed places' names, the longest first: "Hostel 15" is a name, not a number said of "Hostel". */
         fun unnamed(text: String): String = names.values.filterNotNull().sortedByDescending { it.pattern.length }
             .fold(text) { rest, name -> name.replace(rest, " ") }
+        /**
+         * Every listed place named in [text], where: the longest names first, none inside another ("Max" is not found in
+         * "Max Burgers").
+         */
+        fun mentions(text: String): List<Pair<Evidence, IntRange>> {
+            val found = mutableListOf<Pair<Evidence, IntRange>>()
+            names.entries.filter { it.value != null }.sortedByDescending { placeName(it.key).length }.forEach { (place, name) ->
+                // A one-word name ("Pizza", "Hotel", "Café", "Max") counts only written with a capital: "a pizza restaurant"
+                // and "near a hotel" name no listed place (5 Dec 2026 re-audit).
+                // A name the listing writes in lower case ("veganeero") is matched as written.
+                val listed = placeName(place).trim()
+                val oneWord = !listed.contains(Regex("\\s")) && listed.firstOrNull()?.isUpperCase() == true
+                name!!.findAll(text).filter { m -> !oneWord || text[m.range.first].isUpperCase() || !text[m.range.first].isLetter() }.forEach { m ->
+                    if (found.none { (_, r) -> m.range.first <= r.last && r.first <= m.range.last }) found += place to m.range
+                }
+            }
+            return found.sortedBy { it.second.first }
+        }
     }
 
     /**
@@ -61,9 +99,94 @@ object ListingNote {
      */
     private fun figuresBacked(text: String, backing: String): Boolean {
         val given = figure.findAll(backing).map { it.value }.toSet()
+        // A time must be one the listing gives, on the side of its hours the sentence puts it: "until 11 pm" is not backed
+        // by "10:00-22:00", nor "closes at 10 am", 10:00 being when it opens.
+        val opens = HashSet<Int>(); val closes = HashSet<Int>()
+        hoursRange.findAll(backing).forEach { r -> opens += minutesOf(r.groupValues[1], r.groupValues[2]); closes += minutesOf(r.groupValues[3], r.groupValues[4]) }
+        val times = (clockHour.findAll(text).map { m ->
+            val h = m.groupValues[1].toInt()
+            val hour = if (m.groupValues[3].equals("p", true)) (if (h == 12) 12 else h + 12) else (if (h == 12) 0 else h)
+            m to hour * 60 + (m.groupValues[2].toIntOrNull() ?: 0)
+        } + clock24.findAll(text).filter { m -> clockHour.findAll(text).none { c -> c.range.first <= m.range.first && m.range.last <= c.range.last } }
+            .map { m -> m to minutesOf(m.groupValues[1], m.groupValues[2]) }).toList()
+        // In a range the sentence quotes ("08:00-19:30", "9 am-10 pm") the first time is the opening one and the second
+        // the closing one.
+        val quoted = (hoursRange.findAll(text).map { r -> r.groups[1]!!.range.first to r.groups[3]!!.range.first } +
+            clockRange.findAll(text).map { r -> r.groups[1]!!.range.first to r.groups[4]!!.range.first }).toList()
+        if (times.any { (m, minutes) ->
+                val before = text.substring(0, m.range.first)
+                val side = quoted.firstNotNullOfOrNull { (opening, closing) ->
+                    when (m.range.first) { opening -> "from"; closing -> "until"; else -> null }
+                } ?: sideWord.findAll(before).lastOrNull()?.value?.lowercase()
+                // As the listing writes it ("9PM", "8:30AM") or as a 24-hour time ("21:00"), whatever the phone's language.
+                val known = Regex("(?<!\\d)0?${minutes / 60}:" + String.format(java.util.Locale.ROOT, "%02d", minutes % 60) + "(?!\\d)").containsMatchIn(backing) ||
+                    m.value.replace(Regex("[\\s.]"), "").lowercase() in backing.replace(Regex("[\\s.]"), "").lowercase()
+                when {
+                    side in closingWords && closes.isNotEmpty() -> minutes !in closes
+                    side in openingWords && opens.isNotEmpty() -> minutes !in opens
+                    else -> !known
+                }
+            }) return false
+        val rest = clock24.replace(clockHour.replace(text, " "), " ")
         val allowed = given + given.map { it.substringBefore(':') }
-        return figure.findAll(text).all { it.value in allowed }
+        return figure.findAll(rest).all { it.value in allowed }
     }
+
+    private val hoursRange = Regex("(\\d{1,2}):(\\d{2})\\s*[-–]\\s*(\\d{1,2}):(\\d{2})")
+    private val clockRange = Regex("(?i)\\b(\\d{1,2})(?::\\d{2})?\\s*([ap])\\.?\\s?m\\.?\\s*[-–]\\s*()(\\d{1,2})(?::\\d{2})?\\s*[ap]\\.?\\s?m\\b")
+
+    /**
+     * Whether the days [text] names are the listing's: "open until 15:00 on weekdays" is not backed by a listing whose
+     * 15:00 is Saturday's. A day the sentence names must be in the hours as written, or as the listing abbreviates it.
+     */
+    private fun daysBacked(text: String, backing: String): Boolean {
+        val hours = backing.lineSequence().filter { it.startsWith("Hours") }.joinToString(" ").lowercase()
+        // The hours by group ("Mo-Fr 18:00-02:00; Sa 12:00-15:00"): a day said beside a time must be the day of a group
+        // that gives that time.
+        val groups = hours.split(';', '\n')
+        val times = clock24.findAll(text).map { it.value.trimStart('0').ifEmpty { "0" } }.toList()
+        return dayWord.findAll(text).all { m ->
+            val day = m.value.lowercase()
+            val within = groups.filter { group -> times.isEmpty() || times.any { t -> Regex("(?<!\\d)0?${Regex.escape(t)}(?!\\d)").containsMatchIn(group) } }
+            within.any { group -> dayIn(day, group) }
+        }
+    }
+
+    private fun dayIn(day: String, hours: String): Boolean = when {
+        day == "daily" || day == "every day" -> Regex("\\b(?:daily|every day|mo-su|24/7)\\b").containsMatchIn(hours) || !Regex("\\b(?:mo|tu|we|th|fr|sa|su)\\b").containsMatchIn(hours)
+        day.startsWith("weekday") -> "mo-fr" in hours || "weekday" in hours || "mo-su" in hours
+        day.startsWith("weekend") -> Regex("\\bsa\\s*[-,]\\s*su\\b|weekend|mo-su").containsMatchIn(hours)
+        else -> day.take(2) in Regex("[a-z]+").findAll(hours).map { it.value.take(2) }.toSet() || day.removeSuffix("s") in hours
+    }
+    private val clock24 = Regex("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])")
+    private val sideWord = Regex("(?i)\\b(?:opens?|opening|from|closes?|closing|until|till|to)\\b")
+    private val closingWords = setOf("close", "closes", "closing", "until", "till", "to")
+    private val openingWords = setOf("open", "opens", "opening", "from")
+    private fun minutesOf(hour: String, minute: String): Int = (hour.toIntOrNull() ?: 0) % 24 * 60 + (minute.toIntOrNull() ?: 0)
+
+    /** Whether every food, cuisine and diet [text] names is in [place]'s own listing: "Max serves sushi" needs sushi there. */
+    private fun termsBacked(text: String, place: String): Boolean {
+        val listing = place.lowercase()
+        val implied = impliedFood.filter { (kind, _) -> kind.containsMatchIn(place) }.flatMap { it.second }.toSet()
+        return (VenueLookup.servedFood.findAll(text) + cuisineWord.findAll(text)).all { m ->
+            val term = m.value.lowercase()
+            val stem = term.removeSuffix("es").takeIf { term.endsWith("ches") || term.endsWith("shes") } ?: term.removeSuffix("s")
+            if (stem in implied || term in implied) return@all true
+            // A whole word, or the end of one ("burger" in "hamburgers"), never inside one ("tea" in "steak", "pie" in
+            // "pierogi"), and not where the listing says the place has none ("no vegetarian dishes").
+            Regex("(?<![\\p{L}])\\p{L}{0,6}?${Regex.escape(stem)}(?:e?s)?(?![\\p{L}])").findAll(listing).any { found ->
+                !Regex("\\b(?:no|not|without|non)\\b[^.;,\\n]{0,20}$").containsMatchIn(listing.substring(0, found.range.first))
+            }
+        }
+    }
+
+    // What a kind of place serves without saying so: a café coffee, a bar beer, a restaurant lunch and dinner.
+    private val impliedFood = listOf(
+        Regex("(?im)^Type: (?:cafe|café|coffee shop)$|^Cuisine: .*\\bcoffee") to setOf("coffee", "tea", "cake", "pastry", "pastrie", "breakfast", "brunch", "snack"),
+        Regex("(?im)^Type: (?:bar|pub|biergarten)$") to setOf("beer", "wine", "cocktail", "drink"),
+        Regex("(?im)^Type: (?:restaurant|fast food|food court)$|^Category: Eat$") to setOf("lunch", "dinner", "meal", "food"),
+        Regex("(?im)^Type: (?:bakery|bakery shop|pastry)$") to setOf("bread", "cake", "pastry", "pastrie", "croissant", "coffee"),
+    )
 
     /**
      * An address is given whole or not at all: where [text] uses a number from [listing]'s address, the address up to
@@ -85,15 +208,15 @@ object ListingNote {
     private fun backs(place: Evidence, text: String, skipped: Int, listed: Listed): Boolean {
         val own = listed.own(place)
         val rest = listed.unnamed(text)
-        if (!figuresBacked(rest, listed.backing(place)) || !wholeAddress(place, text, rest)) return false
+        val backing = listed.backing(place)
+        // A time's hour is no house number: "from 11:30 am to 10 pm" at "No. 10 Cochrane Street".
+        val untimed = clock24.replace(clockHour.replace(rest, " "), " ")
+        if (!figuresBacked(rest, backing) || !wholeAddress(place, text, untimed) || !termsBacked(rest, backing) || !daysBacked(rest, backing)) return false
         val said = word.findAll(rest).map { it.value }.toList()
         val capitalsBacked = said.drop(skipped).filter { it.first().isUpperCase() }.map(String::lowercase)
-            .all { it in own || it in listed.asked || it.removeSuffix("s") in own }
-        val dishesBacked = said.map(String::lowercase).all { dish ->
-            val served = listed.cuisines.firstOrNull { it == dish || "${it}s" == dish } ?: return@all true
-            served in own
-        }
-        return capitalsBacked && dishesBacked && (!veganPlace.containsMatchIn(rest) || taggedFullyVegan.containsMatchIn(place.text))
+            // A day's name is checked by daysBacked, against the hours.
+            .all { it in own || it in listed.towns || it.removeSuffix("s") in own || dayWord.matches(it) }
+        return capitalsBacked && (!veganPlace.containsMatchIn(rest) || taggedFullyVegan.containsMatchIn(place.text))
     }
 
     private val joining = setOf("and", "or", "the")
@@ -111,7 +234,12 @@ object ListingNote {
             .distinct().toList()
         if (cited.isEmpty() || !ended.containsMatchIn(statement.trim()) || fieldTalk.containsMatchIn(statement)) return false
         val text = citation.replace(statement, " ")
-        val at = cited.map { place -> place to (listed.named(place)?.find(text)?.range ?: return false) }.sortedBy { it.second.first }
+        // A name is no negation: "Gyoza no Osho".
+        if (negation.containsMatchIn(listed.unnamed(text))) return false
+        // Every place named must be cited and every place cited named: "Minerva is a cafe, and Max is fully vegan [S2]"
+        // named Max uncited, and was checked against Minerva's listing until 5 Dec 2026.
+        val at = listed.mentions(text)
+        if (at.isEmpty() || at.any { it.first !in cited } || cited.any { place -> at.none { it.first == place } }) return false
         if (!cited.all { backs(it, text.substring(0, at.first().second.first), skipped = 1, listed) }) return false
         var first = 0
         while (first < at.size) {
@@ -160,7 +288,7 @@ object ListingNote {
         val naming = { piece: String -> shared.filter { n -> listed.listings.getOrNull(n - 1)?.let(listed::named)?.containsMatchIn(piece) == true } }
         return pieces.mapIndexed { index, raw ->
             // "Singapore has several places listed: VeganBurg, a …" opens the list; its words before the colon name no place.
-            val opened = if (index == 0 && ": " in raw && naming(raw.substringBefore(": ")).isEmpty()) raw.substringAfter(": ").trim() else raw
+            val opened = if (index == 0 && ": " in raw && listed.mentions(raw.substringBefore(": ")).isEmpty()) raw.substringAfter(": ").trim() else raw
             val piece = opened.replace(Regex("^(?i:and|or)\\s+"), "")
             val own = citation.findAll(piece).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
             val cites = own.ifEmpty { naming(piece) }.ifEmpty { return null }
@@ -181,7 +309,7 @@ object ListingNote {
     fun checked(raw: String, question: String, listings: List<Evidence>, cutOff: Boolean = false): String? {
         val text = AnswerText.finalized(AnswerChecks.removeOnlineAdvice(raw, question), listings.size).trim()
         if (text.isBlank()) return null
-        val listed = Listed(listings, question)
+        val listed = Listed(listings)
         val kept = statements(text, listed, cutOff).flatMap { (statement, parts) ->
             parts?.takeWhile { holds(it, listed) } ?: listOfNotNull(statement.takeIf { holds(it, listed) })
         }

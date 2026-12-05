@@ -118,11 +118,18 @@ class UrgencyRoutingTest {
         assertTrue(shipped("where are we right now?")!! >= 0.7)
         for (asked in listOf("where are we right now?", "how do i say my friend is not waking up in thai", "what is 15% of 80 euros",
             "its minus 20 celsius and we are stuck in the car overnight with a toddler, engine dead",
-            "nearest hospital near me, she needs help now", "is there a pharmacy near me that is open late",
-            "contractions every 2 minutes i need to push and we are stuck on a mountain road an hour from hospital")) {
+            "nearest hospital near me, she needs help now", "is there a pharmacy near me that is open late")) {
             assertTrue(asked, changesNothing(asked, sure))
             assertTrue(asked, changesNothing(asked, shipped))
         }
+    }
+
+    // Until 1.5.0 the hospital in it made this a request for hospitals, and the call line was left off. It asks for none
+    // (5 Dec 2026 audit): it is no place question, and someone in labour far from help is told to call.
+    @Test fun labourFarFromAHospitalIsNoRequestForHospitals() {
+        val asked = "contractions every 2 minutes i need to push and we are stuck on a mountain road an hour from hospital"
+        assertFalse(VenueLookup.isPlaceLookup(asked))
+        assertFalse(VenueLookup.asksForBusinesses(asked))
     }
 
     @Test fun theLineAloneIsNeverLeftAsTheAnswer() {

@@ -49,6 +49,46 @@ class UnlistedPlaceTest {
         assertTrue(result.sources.isEmpty())
     }
 
+    // 5 Dec 2026 audit: questions that name a medicine, a doctor, a ferry, a food or a hotel without asking for a place
+    // were answered "No saved place listing matches this" in 1.5.0.
+    @Test fun aQuestionThatAsksForNoPlaceIsNoPlaceLookup() {
+        for (question in listOf("Which medicine should I take for a headache?", "Which doctor treats a sprained ankle?",
+                "Do I need a doctor's note to fly?", "Do I need travel insurance for medical care in Thailand?",
+                "Which ferry goes from Helsinki to Tallinn?", "Is there a ferry from Java to Bali?",
+                "Is tap water safe to drink in Mexico City? Any tips?", "Are there toilets on trains in India?",
+                "Where did the Aztecs get chocolate in Mexico?", "Where did people first have tea in China?",
+                "What places are famous for cheese in France?", "Where is the best region for wine in Italy?",
+                "Best wine in France?", "best cheese in switzerland", "Where can I get a chicken pox vaccine in Jakarta?",
+                "Where can I buy duck tape in Tromso?", "Where can I find tea tree oil in Bali?", "Where can I buy fish hooks in Norway?",
+                "Should I exchange money before travelling to Japan?", "Which hotels in Tokyo were damaged in the 2011 earthquake?")) {
+            assertFalse(question, VenueLookup.isPlaceLookup(question))
+            assertFalse(question, VenueLookup.asksForBusinesses(question))
+        }
+        for (question in listOf("where is the nearest pharmacy in Berlin", "find a hospital in Bangkok", "ATMs in Tokyo",
+                "where can I exchange money in Hanoi", "toilets in Amsterdam", "ferry terminal in Helsinki", "train station in Kiruna",
+                "supermarkets in Haparanda", "is there a doctor in Kiruna", "Which pharmacies are in Berlin?",
+                "Chest pain spreading to my arm, which hospital in Bangkok?", "best coffee in Vienna", "where can I buy coffee in Haparanda",
+                "best pizza in rome", "where can i get falafel in haparanda", "Where can I get vegan pastries in Lisbon?",
+                // The 5 Dec 2026 re-audit: requests that a first, too strict version of this fix stopped treating as requests.
+                "my wallet was stolen, is there a police station in Rome", "my passport was stolen, is there an embassy in Rome",
+                "I was robbed, need the police in Rome", "my kid was sick all night, is there a pharmacy open in Lisbon",
+                "my son was hit by a car, which hospital in Bangkok", "I need a pharmacy in Lisbon", "chest pain, need a hospital in Bangkok",
+                "is there an atm at the airport", "is there a hospital on the island", "give me a list of pharmacies in Lisbon",
+                "What ATMs are there in Tokyo?", "best place to exchange money in Bangkok", "which pharmacy sells ibuprofen in Tokyo",
+                "I got bitten by a dog in Bali, which hospital should I go to", "my car was broken into, which police station in Rome",
+                "where can I get chicken rice in Singapore", "where can I get breakfast tomorrow in Haparanda", "where is good for pizza in Rome",
+                "it's my first time in Tokyo, where can I get good ramen in Shibuya?", "first night in Rome, where can I get pizza near Termini?",
+                "places for sushi lovers in Haparanda", "restaurants for fish lovers in Lisbon", "I was hoping to try sushi, any sushi restaurants in Haparanda",
+                "my flight was cancelled, any hotels near the airport in Bangkok", "which restaurant did you recommend in Rome")) {
+            assertTrue(question, VenueLookup.isPlaceLookup(question))
+        }
+        // Subjects, not places to go, whatever their words.
+        for (question in listOf("tap water in Mexico", "healthcare in Thailand", "medicine in ancient Egypt", "hospitals in the 1800s",
+                "pharmacies in the Middle Ages", "which ferries in Greece go to Santorini", "best medicine in Japan for colds")) {
+            assertFalse(question, VenueLookup.isPlaceLookup(question))
+        }
+    }
+
     @Test fun withNoPlaceCollectionItSaysSoInsteadOfBlamingTheSpelling() {
         val result = VenueLookup.nothingListed("vegan restaurants in haparanda", null, emptyList(), placesInstalled = false)
         assertEquals("No place collection is on this phone, so I can't name somewhere. Places come from the Vegan places, " +

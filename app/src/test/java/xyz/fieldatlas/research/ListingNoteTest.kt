@@ -167,6 +167,101 @@ class ListingNoteTest {
             ListingNote.checked("The listed places are VeganBurg and Prive Restaurant [S1][S4].", "q", singapore))
     }
 
+    // 5 Dec 2026 audit: statements that passed the checks of 1.5.0 although the listings do not back them.
+    private val audit = listOf(
+        Evidence("osm-place-n21", "osm-place-n21:0000", "Haparanda — Max", "https://www.openstreetmap.org/node/21",
+            "Destination: Haparanda\nCategory: Eat\nPlace: Max\nType: fast food\nVegan: vegan options\nCuisine: burger\n" +
+                "Address: Storgatan 12\nHours in source: Mo-Su 10:00-22:00\nSource page revision: 2026-06-26", -10.0),
+        Evidence("osm-place-n22", "osm-place-n22:0000", "Haparanda — Minerva", "https://www.openstreetmap.org/node/22",
+            "Destination: Haparanda\nCategory: Eat\nPlace: Minerva\nType: cafe\nVegan: fully vegan\nAddress: Torget 3", -10.0),
+        Evidence("osm-place-n23", "osm-place-n23:0000", "Haparanda — Max Burgers", "https://www.openstreetmap.org/node/23",
+            "Destination: Haparanda\nCategory: Eat\nPlace: Max Burgers\nType: fast food\nAddress: Torget 9", -10.0),
+    )
+
+    @Test fun whatTheQuestionAsksForIsNotTakenAsTrueOfAPlace() {
+        assertNull("the cuisine asked for", ListingNote.checked("Max serves Chinese food [S1].", "chinese restaurants in haparanda", audit))
+        assertNull("the cuisine asked for, lower case", ListingNote.checked("Max serves chinese food [S1].", "chinese restaurants in haparanda", audit))
+        assertNull("a street from the question", ListingNote.checked("Max is right on Torget [S1].", "cafes near Torget in haparanda", audit))
+        assertNull("a dish no listing names", ListingNote.checked("Max serves sushi [S1].", "where can i get sushi in haparanda", audit))
+        assertEquals("the town may be named", "Max in Haparanda serves burgers [S1].",
+            ListingNote.checked("Max in Haparanda serves burgers [S1].", "q", audit))
+    }
+
+    @Test fun everyPlaceNamedMustBeCitedAndAnswersForItself() {
+        assertNull("a named place that is not cited", ListingNote.checked("Minerva is a cafe, and Max is fully vegan [S2].", "q", audit))
+        assertNull(ListingNote.checked("Minerva is fully vegan; Max is fully vegan too [S2].", "q", audit))
+        assertNull(ListingNote.checked("Max is at Storgatan 12; Minerva is also on Storgatan [S1].", "q", audit))
+        assertNull("a name inside a longer name", ListingNote.checked("Max Burgers is at Storgatan 12 [S1].", "q", audit))
+        assertEquals("Max Burgers is at Torget 9 [S3].", ListingNote.checked("Max Burgers is at Torget 9 [S3].", "q", audit))
+        assertEquals("Minerva is fully vegan [S2]. Max is at Storgatan 12 [S1].",
+            ListingNote.checked("Minerva is fully vegan [S2]. Max is at Storgatan 12 [S1].", "q", audit))
+    }
+
+    @Test fun hoursAndNegationsAreNotGuessed() {
+        assertNull("11 pm is not a time the listing gives", ListingNote.checked("Max is open until 11 pm [S1].", "q", audit))
+        assertEquals("10 pm is 22:00", "Max is open until 10 pm [S1].", ListingNote.checked("Max is open until 10 pm [S1].", "q", audit))
+        assertEquals("Max is open from 10 am [S1].", ListingNote.checked("Max is open from 10 am [S1].", "q", audit))
+        assertNull("10 am is not 22:00", ListingNote.checked("Max closes at 10 am [S1].", "q", audit))
+        assertEquals("Max is open until 22:00 [S1].", ListingNote.checked("Max is open until 22:00 [S1].", "q", audit))
+        assertNull("the revision date backs no seats", ListingNote.checked("Max has 26 seats [S1].", "q", audit))
+        assertNull("what a place lacks is not checked, so not shown", ListingNote.checked("Max has no vegan options [S1].", "q", audit))
+        // Times as a guide writes them, and a name with "no" in it (5 Dec 2026 review of real notes).
+        val laksa = Evidence("wv-place-1-0001", "wv-place-1-0001:0000", "Singapore — 328 Katong Laksa", "https://en.wikivoyage.org/",
+            "Destination: Singapore\nCategory: Eat\nPlace: 328 Katong Laksa\nAddress: 51 East Coast Rd\nHours in source: 8:30AM-9PM\nPrice in source: $4-6", -1.0)
+        val osho = Evidence("wv-place-1-0002", "wv-place-1-0002:0000", "Singapore — Gyoza no Osho", "https://en.wikivoyage.org/",
+            "Destination: Singapore\nCategory: Eat\nPlace: Gyoza no Osho\nAddress: 5 Koek Rd\nDescription: A joint specializing in ramen noodles and gyoza dumplings.", -1.0)
+        assertEquals("328 Katong Laksa at 51 East Coast Rd, priced $4-6, with hours 8:30AM-9PM [S1].",
+            ListingNote.checked("328 Katong Laksa at 51 East Coast Rd, priced $4-6, with hours 8:30AM-9PM [S1].", "q", listOf(laksa)))
+        assertNull(ListingNote.checked("328 Katong Laksa is open until 10PM [S1].", "q", listOf(laksa)))
+        assertEquals("Gyoza no Osho at 5 Koek Rd serves ramen noodles [S1].",
+            ListingNote.checked("Gyoza no Osho at 5 Koek Rd serves ramen noodles [S1].", "q", listOf(osho)))
+    }
+
+    // 5 Dec 2026 re-audit of the note checks.
+    @Test fun commonWordsAddressesAndListingNegationsAreReadRight() {
+        fun place(n: Int, name: String, more: String) = Evidence("osm-place-n$n", "osm-place-n$n:0000", "Rome — $name", "https://www.openstreetmap.org/node/$n",
+            "Destination: Rome\nCategory: Eat\nPlace: $name\n$more", -1.0)
+        val sfizi = place(31, "Pizza & Sfizi", "Type: restaurant\nCuisine: pizza")
+        val pizza = place(32, "Pizza", "Type: fast food\nCuisine: pizza")
+        val hotel = place(33, "Hotel", "Type: hotel")
+        assertEquals("a common word is no name", "Pizza & Sfizi is a pizza restaurant near a hotel [S1].",
+            ListingNote.checked("Pizza & Sfizi is a pizza restaurant near a hotel [S1].", "q", listOf(sfizi, pizza, hotel)))
+        val lower = place(38, "veganeero", "Type: restaurant\nVegan: fully vegan")
+        assertEquals("a name the listing writes in lower case", "veganeero is a fully vegan restaurant [S1].",
+            ListingNote.checked("veganeero is a fully vegan restaurant [S1].", "q", listOf(lower)))
+        val veggie = Evidence("osm-place-n34", "osm-place-n34:0000", "Hong Kong — Veggie SF", "https://www.openstreetmap.org/node/34",
+            "Destination: Hong Kong\nCategory: Eat\nPlace: Veggie SF\nType: restaurant\nAddress: No. 10 Cochrane Street", -1.0)
+        assertEquals("Veggie SF is at No. 10 Cochrane Street [S1].", ListingNote.checked("Veggie SF is at No. 10 Cochrane Street [S1].", "q", listOf(veggie)))
+        val veggieHours = Evidence(veggie.documentId, veggie.chunkId, veggie.title, veggie.source, veggie.text + "\nHours in source: Mo-Su 11:30-22:00", -1.0)
+        assertEquals("a time's hour is no house number", "Veggie SF is open from 11:30 am to 10 pm [S1].",
+            ListingNote.checked("Veggie SF is open from 11:30 am to 10 pm [S1].", "q", listOf(veggieHours)))
+        val enzo = place(35, "Trattoria Da Enzo", "Type: restaurant\nDescription: Classic Roman trattoria; no vegetarian dishes, steak and pierogi.")
+        assertNull("the listing says none", ListingNote.checked("Trattoria Da Enzo serves vegetarian dishes [S1].", "q", listOf(enzo)))
+        assertNull("tea is not in steak", ListingNote.checked("Trattoria Da Enzo serves tea [S1].", "q", listOf(enzo)))
+        assertNull("pie is not in pierogi", ListingNote.checked("Trattoria Da Enzo serves pie [S1].", "q", listOf(enzo)))
+        assertEquals("Trattoria Da Enzo serves steak [S1].", ListingNote.checked("Trattoria Da Enzo serves steak [S1].", "q", listOf(enzo)))
+        val cafe = place(36, "Caffè Greco", "Type: cafe")
+        assertEquals("a café serves coffee", "Caffè Greco is a café serving coffee [S1].",
+            ListingNote.checked("Caffè Greco is a café serving coffee [S1].", "q", listOf(cafe)))
+    }
+
+    @Test fun twelveHourRangesDaysAndCitationsAfterAFullStop() {
+        val max = audit.first()
+        assertEquals("Max is open 10 am-10 pm [S1].", ListingNote.checked("Max is open 10 am-10 pm [S1].", "q", audit))
+        assertNull(ListingNote.checked("Max is open 10 am-11 pm [S1].", "q", audit))
+        assertEquals("Max is open until 10 p.m. [S1].", ListingNote.checked("Max is open until 10 p.m. [S1].", "q", listOf(max)))
+        val notte = Evidence("osm-place-n37", "osm-place-n37:0000", "Rome — Notte", "https://www.openstreetmap.org/node/37",
+            "Destination: Rome\nCategory: Eat\nPlace: Notte\nType: bar\nHours in source: Mo-Fr 18:00-02:00; Sa 12:00-15:00", -1.0)
+        assertNull("15:00 is Saturday's", ListingNote.checked("Notte is open until 15:00 on weekdays [S1].", "q", listOf(notte)))
+        assertEquals("Notte is open until 15:00 on Saturdays [S1].", ListingNote.checked("Notte is open until 15:00 on Saturdays [S1].", "q", listOf(notte)))
+        // The phone's language does not change which times are accepted.
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-EG"))
+            assertEquals("Max serves burgers at 10 am [S1].", ListingNote.checked("Max serves burgers at 10 am [S1].", "q", audit))
+        } finally { java.util.Locale.setDefault(before) }
+    }
+
     @Test fun theListComesFirstAndTheReaderRefinesIt() = runBlocking {
         val reader = Reader("Max is a burger fast food place with vegan options at Norra Esplanaden 8 [S1].")
         val events = ResearchOrchestrator(Retriever { _, _, _ -> listOf(max) }, reader).research("vegan restaurants in haparanda").toList()

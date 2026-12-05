@@ -125,14 +125,66 @@ object VenueLookup {
         Essential(Regex("(?i)\\b(embass(?:y|ies)|consulates?)\\b"), "Safety", typeLine("embassy", "consulate"), "embassies or consulates"),
         Essential(Regex("(?i)\\b(train stations?|railway stations?)\\b"), "Transport", typeLine("train station"), "train stations"),
         Essential(Regex("(?i)\\b(bus stations?|bus terminals?|coach stations?)\\b"), "Transport", typeLine("bus station"), "bus stations"),
-        Essential(Regex("(?i)\\b(ferry|ferries|ferry terminals?)\\b"), "Transport", typeLine("ferry terminal"), "ferry terminals"),
+        Essential(Regex("(?i)\\b(ferry terminals?|ferry ports?|ferry|ferries)\\b"), "Transport", typeLine("ferry terminal"), "ferry terminals"),
         Essential(Regex("(?i)\\b(supermarkets?|grocer(?:y|ies)|groceries)\\b"), "Buy", typeLine("supermarket"), "supermarkets"),
     )
     // "Hotels near the train station", "cafes by the hospital": the essential is a landmark, not what is asked for.
     private val landmarkBefore = Regex("(?i)\\b(?:near|by|close to|next to|opposite|beside|behind|around|across from|in front of|walking distance (?:of|from))\\s+(?:the\\s+|a\\s+|an\\s+|my\\s+|our\\s+)?$")
     private fun essential(question: String) = ESSENTIALS.firstOrNull { e ->
-        e.words.findAll(question).any { m -> !landmarkBefore.containsMatchIn(question.substring(0, m.range.first)) }
+        e.words.findAll(question).any { m ->
+            !landmarkBefore.containsMatchIn(question.substring(0, m.range.first)) &&
+                // "a doctor's note" names a document, not a doctor to see.
+                !Regex("^['’]s\\b").containsMatchIn(question.substring(m.range.last + 1))
+        }
     }
+
+    // Asking to find a place: "where", "nearest", "find", "open now".
+    private val findsPlace = Regex("(?i)\\b(where|nearest|closest|nearby|near (?:me|here|us|my \\w+)|find|looking for|locate)\\b")
+
+    /**
+     * An everyday essential named in a question that asks for no place to go: "Which medicine should I take for a
+     * headache?", "which doctor treats a sprained ankle", "is there a ferry from Java to Bali", "is tap water safe to drink
+     * in Mexico City", "are there toilets on trains in India", "hospitals in the 1800s". Until 1.5.0 such questions went to
+     * the model with place listings for passages; 1.5.0 answered them "No saved place listing matches this" (5 Dec 2026
+     * audit). Only these patterns are excluded: "I need a pharmacy in Lisbon", "my wallet was stolen, is there a police
+     * station in Rome" and every other plain request stay requests for places.
+     */
+    private fun asksForNoPlace(question: String): Boolean {
+        val wanted = essential(question) ?: return false
+        if (findsPlace.containsMatchIn(question) || openNow.containsMatchIn(question)) return false
+        if (onTransport.containsMatchIn(question) || pastEra.containsMatchIn(question)) return true
+        if (whichDoes.containsMatchIn(question)) return true
+        return when (wanted.noun) {
+            // Medicine and health care are a subject unless care is sought: "where can I get medical help".
+            "health services" -> !seeksCare.containsMatchIn(question)
+            // A ferry is a crossing unless its terminal is asked for.
+            "ferry terminals" -> !Regex("(?i)\\bferry (?:terminals?|ports?|piers?|docks?)\\b").containsMatchIn(question)
+            // Water is a safety question unless a place to fill a bottle is.
+            "drinking water points" -> !Regex("(?i)\\b(?:refill|fill up|fountains?|get (?:some )?(?:drinking |clean )?water)\\b").containsMatchIn(question)
+            // "Should I exchange money before travelling?" weighs a plan.
+            "currency exchanges", "ATMs" -> Regex("(?i)\\b(?:should|must) (?:i|we|you)\\b").containsMatchIn(question) &&
+                !Regex("(?i)\\b(?:is there|are there|any)\\b").containsMatchIn(question)
+            else -> false
+        }
+    }
+    private val onTransport = Regex("(?i)\\b(?:toilets?|restrooms?|bathrooms?|wc|atms?|doctors?|clinics?)\\s+on\\s+(?:the\\s+|a\\s+)?(?:trains?|buses?|planes?|flights?|board|ships?|boats?|ferr(?:y|ies)|cruises?|night trains?)\\b")
+    private val pastEra = Regex("(?i)\\bin\\s+(?:the\\s+)?(?:\\d{3,4}s?|middle ages|medieval\\w*|ancient\\s+\\p{L}+|soviet union|roman empire|victorian\\s+\\w+|past)\\b")
+    // "Which ferry goes from Helsinki to Tallinn", "which doctor treats a sprained ankle", "which medicine should I take":
+    // a verb after the essential that asks which one does something, not where one is.
+    private val whichDoes = Regex("(?i)\\bwhich\\s+(?:[\\w-]+\\s+){0,2}?(?:medicines?|medications?|doctors?|specialists?|clinics?|hospitals?|ferry|ferries|" +
+        "pharmac(?:y|ies)|atms?|police|embass(?:y|ies))\\s+(?!(?:sells?|has|have|is open|are open|opens?|should (?:i|we) go|do (?:you|i) recommend|" +
+        "is (?:the )?(?:closest|nearest|best|open)|are (?:there|in|near|open)|in|near|around|close|at|on|by|for (?:tourists|foreigners|english)|" +
+        "stations?|terminals?|ports?|offices?|rooms?|departments?|services?)\\b)\\p{L}+")
+    private val seeksCare = Regex("(?i)\\b(?:get|find|see|need|seek)\\s+(?:some\\s+|urgent\\s+)?medical\\s+(?:help|care|attention|treatment)\\b|" +
+        "\\bmedical\\s+(?:cent(?:re|er)s?|clinics?|facilit(?:y|ies)|posts?)\\b")
+    // "ATMs in Tokyo", "toilets in Amsterdam", "train station in Kiruna": a kind of place one walks to, asked for in a place
+    // with no other words. Not "tap water in Mexico" or "medicine in Japan", which ask about a subject.
+    private val bareEssential = Regex("(?i)^\\s*(?:(?:24[- ]hours?|nearest|open|late[- ]night|public|free)\\s+)?(?:pharmac(?:y|ies)|chemists?|hospitals?|clinics?|" +
+        "atms?|cash ?machines?|toilets?|restrooms?|police stations?|embass(?:y|ies)|consulates?|train stations?|railway stations?|bus stations?|" +
+        "bus terminals?|ferry terminals?|ferry ports?|supermarkets?|currency exchanges?|emergency rooms?|A&E)\\s+(?:in|near|around)\\s+\\p{L}")
+    // "Which hotels in Tokyo were damaged in the 2011 earthquake?" asks about what happened to them.
+    private val venueHistory = Regex("(?i)\\b(?:was|were)\\s+(?:\\w+\\s+)?(?:damaged|destroyed|built|founded|demolished|burn(?:ed|t)|flooded|bombed|designed|named|established)\\b")
+
     private val complexWords = Regex("(?i)\\b(compare|contrast|explain|why|how|reason|evidence|versus)\\b")
     private val veganWord = Regex("(?i)\\bvegans?\\b")
     // "No vegan options at all", "nothing for vegans", "not vegetarian-friendly": a mention that says no.
@@ -264,6 +316,16 @@ object VenueLookup {
     /** The search for a destination's places to eat, used when nothing matched a more specific request. */
     fun eatingQuery(destination: String): String = "restaurants in $destination"
 
+    /**
+     * Whether [question] asks for a kind of venue or for food (restaurants, cafés, hotels, sushi) rather than only an
+     * everyday essential. Such a request with no listing is answered plainly even for a town no collection holds; an
+     * essential asked for in a country or a town no collection knows ("toilets in Japan") is left to the model.
+     */
+    fun asksForVenueOrFood(raw: String): Boolean {
+        val question = withoutCareMentions(raw)
+        return venueWords.containsMatchIn(question) || dietFood.containsMatchIn(question) || foodBar.containsMatchIn(question) || seeksFood(question)
+    }
+
     /** Whether [question] asks for an everyday essential (a hospital, a pharmacy, an ATM, a toilet, a station). */
     fun asksEssential(question: String): Boolean = essential(withoutCareMentions(question)) != null
 
@@ -310,23 +372,44 @@ object VenueLookup {
         "beer", "wine", "cocktails?", "whisk(?:e)?y", "sake", "street food", "local food", "snacks?",
     )).joinToString("|")
 
+    /** The foods and drinks above as words in a text, for checking what a note says a place serves (ListingNote). */
+    internal val servedFood = Regex("(?i)\\b(?:" + FOOD + ")\\b")
+
     // "Where can I get sushi in Haparanda?", "best place for ramen in Singapore", "is there anywhere to get pancakes in
     // Haparanda": places asked for by what they serve. Only with a place named after "in" or "near", so "which fish is
     // used in sushi" stays a question about the dish.
+    // The food is what is asked for, not a word describing something else: "chicken pox vaccine", "tea tree oil", "fish
+    // hooks" and "duck tape" were read as food on 5 Dec 2026. After it may come only the place, a kind of venue, or a
+    // joining word.
+    private const val FOOD_ENDS = """(?!\s+(?:hooks?|oil|tape|pox|vaccines?|vaccinations?|beans?|trees?|seeds?|farms?|plants?|plantations?|""" +
+        """factor(?:y|ies)|museums?|festivals?|shortages?|prices?|allerg\w*|poisoning|history|recipes?|supplements?|tablets?)\b)"""
     private val dishAsk = Regex("""(?i)\b(?:where|anywhere|somewhere|places?|spots?|restaurants?|caf[eé]s?|bars?|stalls?)\b[^.?!]{0,40}""" +
-        """\b(?:get|eat|find|buy|have|try|grab|order|serv\w*|sells?|selling|for)\b[^.?!]{0,40}\b(?:""" + FOOD +
-        """)\b[^.?!]*\b(?:in|near|around)\s+\p{L}""")
+        """\b(?:get|eat|find|buy|have|try|grab|order|serv\w*|sells?|selling)\b[^.?!]{0,40}\b(?:""" + FOOD +
+        """)\b""" + FOOD_ENDS + """[^.?!]{0,25}\b(?:in|near|around)\s+\p{L}|""" +
+        // "Best place for ramen in Singapore", "somewhere for breakfast near Shibuya", "where's good for brunch in
+        // Melbourne": "for" only right after the place word.
+        """\b(?:places?|spots?|restaurants?|caf[eé]s?|bars?|stalls?|somewhere|anywhere|where(?:'s|’s|\s+is)?\s+(?:good|best|great|nice))\s+(?:to go\s+)?for\s+(?:(?:an?|some|good|cheap|great)\s+)?(?:""" + FOOD +
+        """)\b""" + FOOD_ENDS + """[^.?!]{0,25}\b(?:in|near|around)\s+\p{L}""")
     // "Where can I eat laksa in Singapore?": eating out, whatever the dish. A dish must be named: "where to eat in
     // Tromsø" is answered better from the guide's own words on eating there than from a list of listings.
     private val eatAsk = Regex("""(?i)\b(?:where|anywhere|somewhere)\b[^.?!]{0,30}\b(?:eat|dine on)\s+(?:(?:an?|some|the|good|proper|real|authentic|fresh)\s+)*""" +
         """(?!(?:in|near|around|at|out|well|cheap\w*|late|tonight|today|now|here|there)\b)\p{L}[^.?!]*\b(?:in|near|around)\s+\p{L}""")
     // "Best pizza in Rome", "good ramen near Shibuya": a dish judged in a place is asked of the places serving it.
-    private val bestDish = Regex("""(?i)^\s*(?:the\s+)?(?:best|good|great|nice|cheap|authentic)\s+(?:""" + FOOD +
-        """)\b[^.?!]*\b(?:in|near|around)\s+\p{L}""")
+    // Wine, cheese, beer and the like are judged by region and maker, not served by a restaurant: "best wine in France"
+    // asks about wine.
+    private val notServed = Regex("(?i)^(?:wine|beer|cheese|chocolate|whisk(?:e)?y|sake|bread|tea|juice)$")
+    private val bestDish = Regex("""(?i)^\s*(?:the\s+)?(?:best|good|great|nice|cheap|authentic)\s+((?:""" + FOOD +
+        """))\b""" + FOOD_ENDS + """[^.?!]{0,25}\b(?:in|near|around)\s+\p{L}""")
+    // A question about the past or the origin of a food is history, not a meal to find: "where did people first have tea in
+    // China", "where did the Aztecs get chocolate".
+    // Narrow: "my first time in Tokyo, where can I get ramen" and "the bakery was closed, where can I get bread" still ask.
+    private val pastAsk = Regex("(?i)\\b(?:did|originally|invented|originat\\w*|came from|history|historically|ancient)\\b|" +
+        "\\bfirst\\s+(?:had|ate|drank|made|grew|grown|brought|cultivated|introduced)\\b|\\bwhere\\s+(?:was|were)\\b")
 
     /** Whether [question] asks where something to eat or drink can be had in a named place. */
-    private fun seeksFood(question: String): Boolean =
-        dishAsk.containsMatchIn(question) || eatAsk.containsMatchIn(question) || bestDish.containsMatchIn(question)
+    private fun seeksFood(question: String): Boolean = !pastAsk.containsMatchIn(question) &&
+        (dishAsk.containsMatchIn(question) || eatAsk.containsMatchIn(question) ||
+            bestDish.find(question)?.let { !notServed.matches(it.groupValues[1]) } == true)
 
     // "Where can I get <anything> in <place>": the thing asked for, for a question that named no food the app knows.
     private val looseSeek = Regex("""(?i)\b(?:where|anywhere|somewhere|places?|spots?)\b[^.?!]{0,40}\b(?:get|find|buy|have|try|grab|order)\s+""" +
@@ -364,8 +447,13 @@ object VenueLookup {
     private fun isLookup(raw: String): Boolean {
         val question = withoutCareMentions(raw)
         if (seeksFood(question) && !complexWords.containsMatchIn(question)) return true
-        return (venueWords.containsMatchIn(question) || essential(question) != null || dietFood.containsMatchIn(question)) &&
+        val venueOrDiet = venueWords.containsMatchIn(question) || dietFood.containsMatchIn(question)
+        if (!venueOrDiet && asksForNoPlace(question)) return false
+        if (venueHistory.containsMatchIn(question) && !findsPlace.containsMatchIn(question)) return false
+        return (venueOrDiet || essential(question) != null) &&
             (lookupWords.containsMatchIn(question) || askWords.containsMatchIn(question) || openNow.containsMatchIn(question) || barePlaceRequest.containsMatchIn(question) ||
+                // "ATMs in Tokyo", "toilets in Amsterdam": an essential asked for in a place, with no other words.
+                (!venueOrDiet && bareEssential.containsMatchIn(question) && !pastEra.containsMatchIn(question)) ||
                 dayAsk(question) != null ||
                 // An activity question is a lookup only for a named place: "what can we do indoors" in
                 // Copenhagen, not in a cabin with a leaking gas heater.
@@ -811,8 +899,10 @@ object VenueLookup {
      */
     internal fun withoutCareMentions(question: String): String =
         careVisit.replace(distanceStatement.replace(question, " "), " ")
-    private val distanceStatement = Regex("(?i)\\b\\d+(?:\\.\\d+)?\\s*(?:minutes?|mins?|hours?|hrs?|km|kilomet(?:re|er)s?|miles?|mi)\\s+" +
-        "(?:(?:drive|walk|ride|away)\\s+)?(?:from|to|out of)\\s+(?:the\\s+)?(?:nearest|closest)\\s+\\w+")
+    // "An hour from hospital", "40 km from the nearest town": a distance said, not a place asked for.
+    private val distanceStatement = Regex("(?i)\\b(?:\\d+(?:\\.\\d+)?|an?|one|two|three|several|a few)\\s*(?:minutes?|mins?|hours?|hrs?|km|kilomet(?:re|er)s?|miles?|mi)\\s+" +
+        "(?:(?:drive|walk|ride|away)\\s+)?(?:from|to|out of)\\s+(?:the\\s+)?(?:(?:nearest|closest)\\s+\\w+|(?:an?\\s+)?" +
+        "(?:hospitals?|clinics?|doctors?|pharmac(?:y|ies)|help|towns?|cit(?:y|ies)|villages?|civili[sz]ation|roads?)\\b)")
     private val careVisit = Regex("(?i)\\b(?:(?:take|bring|get|rush|drive|carry)\\s+(?:him|her|them|me|us|myself|(?:my|the|our)\\s+\\w+)\\s+(?:in\\s+)?to\\s+(?:a|an|the)\\s+" +
         "(?:doctor|gp|hospital|a&e|er|emergency room|clinic|vet|dentist|pharmacist|nurse)|" +
         "(?:see|call|phone|ring|visit|consult|ask)\\s+(?:a|an|the|my|your|our)\\s+(?:doctor|gp|dentist|vet|pharmacist|nurse)|" +
