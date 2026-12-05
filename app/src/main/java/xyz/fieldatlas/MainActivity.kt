@@ -1,5 +1,7 @@
 package xyz.fieldatlas
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -9,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,10 +77,16 @@ class MainActivity : ComponentActivity() {
                 .collect { running ->
                     pauseWatch?.cancel()
                     if (running) {
+                        askForNotificationsOnce()
                         KeepAliveService.hold(this@MainActivity, "research")
                         pauseWatch = lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) { watchForPause() }
                     } else KeepAliveService.release(this@MainActivity, "research")
                 }
+        }
+        // A download also runs under a notification, and says so with one when it is done.
+        lifecycleScope.launch {
+            container.downloads.state.map { it.active != null }.distinctUntilChanged()
+                .collect { downloading -> if (downloading) askForNotificationsOnce() }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -441,6 +450,22 @@ class MainActivity : ComponentActivity() {
 
     private var pauseWatch: kotlinx.coroutines.Job? = null
 
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /**
+     * Android 13 and later hide an app's notifications until it is allowed to post them, and the app never asked:
+     * the line that says an answer or a download is still running, and the one that says a download is done, were
+     * never seen (6 Dec 2026). Asked when the first answer or download starts, so the reason is plain, and only once,
+     * so a refusal is not met with the same question every time.
+     */
+    private fun askForNotificationsOnce() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val preferences = getSharedPreferences("research", MODE_PRIVATE)
+        if (preferences.getBoolean(ASKED_FOR_NOTIFICATIONS, false)) return
+        preferences.edit().putBoolean(ASKED_FOR_NOTIFICATIONS, true).apply()
+        runCatching { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    }
+
     /** Notices the phone freezing the app while an answer runs off screen (see BackgroundPause). */
     private suspend fun watchForPause() {
         var last = android.os.SystemClock.elapsedRealtime()
@@ -493,5 +518,6 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val BENCHMARK_EXPORT = "benchmark"
         const val DIAGNOSTICS_EXPORT = "diagnostics"
+        const val ASKED_FOR_NOTIFICATIONS = "asked-notifications"
     }
 }

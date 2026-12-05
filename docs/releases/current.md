@@ -56,6 +56,9 @@ Field Atlas answers questions on your Android phone without an internet connecti
   Atlas a few seconds after it left the screen, and the answer stopped until the app was opened again. The app cannot
   prevent this. It now notices it, and on such a phone the line under an answer in progress says to keep Field Atlas
   open instead of promising that it keeps going.
+- **The app asks to show notifications.** Android 13 and later hide an app's notifications until it is allowed to post
+  them, and Field Atlas never asked, so the line saying an answer or a download was still running was never seen. It
+  now asks once, when the first answer or download starts.
 - **A phone still on Gemma 4 26B moves to an offered model.** Gemma has not been offered since 1.4.3 because it stalls
   on phones, but a phone that had it kept using it. Where an offered model is installed, the app now uses that and says
   so; otherwise a line in Library asks you to download one. You can switch back.
