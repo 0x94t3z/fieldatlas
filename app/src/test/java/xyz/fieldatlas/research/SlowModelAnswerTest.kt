@@ -1,6 +1,7 @@
 package xyz.fieldatlas.research
 
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +70,48 @@ class SlowModelAnswerTest {
             answerWaitMillis = 5_000, answerLimitMillis = 10_000).research("Explain why ice floats on water.").toList()
         assertTrue(events.last() is ResearchEvent.Complete)
         assertFalse(events.filterIsInstance<ResearchEvent.Token>().any { "stopped" in it.text.lowercase() })
+    }
+
+    // 5 Dec 2026 audit: a model that writes a draft shown only once checked sends no words until then; it has started.
+    @Test fun aDraftBeingWrittenIsNotCalledUnstarted() = runBlocking {
+        val writing = Model(flow { repeat(100) { delay(40); emit("Boats float because of buoyancy [S1]. ") } })
+        val events = ResearchOrchestrator(Retriever { _, _, _ -> listOf(boat) }, writing, answerWaitMillis = 600, answerLimitMillis = 60_000)
+            .research("Do boats float?").toList()
+        assertTrue(events.any { it is ResearchEvent.Drafting })
+        assertFalse(answer(events), "without starting" in answer(events))
+        assertTrue(events.last() is ResearchEvent.Complete)
+    }
+
+    @Test fun aDraftStillUnshownAtTheLimitIsCalledStillWorking() = runBlocking {
+        val writing = Model(flow { while (true) { delay(40); emit("Boats float because of buoyancy [S1]. ") } })
+        val events = ResearchOrchestrator(Retriever { _, _, _ -> listOf(boat) }, writing, answerWaitMillis = 200, answerLimitMillis = 700)
+            .research("Do boats float?").toList()
+        val text = answer(events)
+        assertTrue(text, text.startsWith("The model was still working on its answer after 1 minute, so it was stopped. This is the closest passage"))
+        assertTrue(writing.stopped)
+    }
+
+    @Test fun timeSpentLoadingTheModelIsNotCounted() = runBlocking {
+        val inner = Model(flowOf("A boat floats because of buoyancy [S1]."))
+        val slowLoad = xyz.fieldatlas.inference.OnDemandInference(object : InferenceGateway by inner {
+            override val state: StateFlow<InferenceState> = MutableStateFlow(InferenceState.Idle)
+        }, load = { delay(900) }, profile = { null })
+        val events = ResearchOrchestrator(Retriever { _, _, _ -> listOf(boat) }, slowLoad, answerWaitMillis = 300, answerLimitMillis = 60_000)
+            .research("Do boats float?").toList()
+        assertFalse("a 0.9 s load against a 0.3 s limit is not a slow answer", "stopped" in answer(events))
+    }
+
+    // 5 Dec 2026 re-audit: with load time not counted, a load that never ends left the turn waiting for ever.
+    @Test fun aLoadThatNeverEndsStillEndsTheTurn() = runBlocking {
+        val inner = Model(flowOf("A boat floats because of buoyancy [S1]."))
+        val hung = xyz.fieldatlas.inference.OnDemandInference(object : InferenceGateway by inner {
+            override val state: StateFlow<InferenceState> = MutableStateFlow(InferenceState.Idle)
+        }, load = { awaitCancellation() }, profile = { null })
+        val events = kotlinx.coroutines.withTimeout(10_000) {
+            ResearchOrchestrator(Retriever { _, _, _ -> listOf(boat) }, hung, answerWaitMillis = 300, answerLimitMillis = 1_000,
+                loadAllowanceMillis = 500).research("Do boats float?").toList()
+        }
+        assertTrue(answer(events), answer(events).startsWith("The model was stopped after 1 minute without starting its answer."))
     }
 
     @Test fun aNoteThatTakesTooLongIsGivenUpAndTheListStays() = runBlocking {

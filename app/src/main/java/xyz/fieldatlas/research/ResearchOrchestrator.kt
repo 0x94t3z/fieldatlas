@@ -75,6 +75,8 @@ class ResearchOrchestrator(
     /** How long a run may go without a word of its answer, and how long in all, before its model is stopped (see [SlowModelAnswer]). */
     private val answerWaitMillis: Long = SlowModelAnswer.WAIT_MILLIS,
     private val answerLimitMillis: Long = SlowModelAnswer.LIMIT_MILLIS,
+    /** How long a model load may run before the time limits count it (see [answeringFor]). */
+    private val loadAllowanceMillis: Long = SlowModelAnswer.LOAD_ALLOWANCE_MILLIS,
 ) {
     /** Prefill progress of the loaded engine, surfaced for the activity line. */
     val promptProgress: StateFlow<PromptProgress?> get() = inference.promptProgress
@@ -378,20 +380,25 @@ class ResearchOrchestrator(
             val startedAt = monotonicMillis()
             val events = Channel<ResearchEvent>(Channel.UNLIMITED)
             val producer = launch { try { run.collect { events.send(it) } } finally { events.close() } }
-            val wait = launch { delay(answerWaitMillis) }
-            val limit = launch { delay(answerLimitMillis) }
+            // Time a model spends loading is not time it spends answering: on the first question after a launch or a
+            // model switch the load alone can take minutes (5 Dec 2026 audit).
+            val wait = launch { answeringFor(answerWaitMillis) }
+            val limit = launch { answeringFor(answerLimitMillis) }
             var sources = emptyList<Evidence>()
             var preview: Evidence? = null
             var previewChosen = false
             var lead = ""
             var shown = ""
             var settled = false
+            // Whether the model has begun its answer: words shown, or a draft or reasoning under way that is shown only
+            // once it is done. Kept once set: a draft set aside does not mean the model never started.
+            var started = false
             try {
                 while (true) {
-                    val writing = shown.removePrefix(lead).isNotBlank()
+                    if (shown.removePrefix(lead).isNotBlank()) started = true
                     val next: Any = select {
                         events.onReceiveCatching { it.getOrNull() ?: RunEnded }
-                        if (!settled && !writing) wait.onJoin { Patience.WAIT }
+                        if (!settled && !started) wait.onJoin { Patience.WAIT }
                         if (!settled) limit.onJoin { Patience.LIMIT }
                     }
                     if (next is ResearchEvent) {
@@ -400,6 +407,8 @@ class ResearchOrchestrator(
                             is ResearchEvent.Preview -> { preview = next.evidence; previewChosen = next.chosen }
                             is ResearchEvent.Lead -> { lead = next.text; shown = next.text }
                             is ResearchEvent.Token -> shown = if (next.replace) next.text else shown + next.text
+                            is ResearchEvent.Drafting -> if (next.tokens > 0 || next.checking) started = true
+                            is ResearchEvent.Thinking -> if (next.tokens > 0) started = true
                             is ResearchEvent.Complete, is ResearchEvent.Failed, is ResearchEvent.InsufficientEvidence -> settled = true
                             else -> Unit
                         }
@@ -410,8 +419,12 @@ class ResearchOrchestrator(
                     producer.cancel()
                     // The engine hears the stop inside the step it is in; waiting for it leaves the model free for the next question.
                     withTimeoutOrNull(STOP_GRACE_MILLIS) { producer.join() }
-                    if (next == Patience.WAIT) {
-                        val answer = SlowModelAnswer.unstarted(question, lead, sources, preview, previewChosen, answerWaitMillis)
+                    val nothingShown = shown.removePrefix(lead).isBlank()
+                    if (next == Patience.WAIT || nothingShown) {
+                        // At the overall limit with nothing shown yet (a draft still being written or checked), the page
+                        // gets what the search found, said as a model that was still working.
+                        val answer = if (next == Patience.WAIT) SlowModelAnswer.unstarted(question, lead, sources, preview, previewChosen, answerWaitMillis)
+                            else SlowModelAnswer.unstarted(question, lead, sources, preview, previewChosen, answerLimitMillis, stillWorking = true)
                         if (answer.sources.isNotEmpty()) emit(ResearchEvent.Sources(answer.sources))
                         emit(ResearchEvent.Token(answer.text, replace = true))
                         emit(ResearchEvent.Complete(ResearchMetrics(retrievalMillis = 0, timeToFirstTokenMillis = null,
@@ -433,6 +446,27 @@ class ResearchOrchestrator(
         }
     }
 
+    /**
+     * Waits until [millis] have passed with no model load under way. A load that runs past [loadAllowanceMillis] counts
+     * again: a load that never ends (a model too large for the phone, a native load that hangs) must not leave the turn
+     * waiting for ever, which the 5 Dec 2026 re-audit found.
+     */
+    private suspend fun answeringFor(millis: Long) {
+        val tick = (millis / 20).coerceIn(10L, 1_000L)
+        var spent = 0L
+        var loading = 0L
+        while (spent < millis) {
+            delay(tick)
+            if (modelLoad.value == null) spent += tick
+            else { loading += tick; if (loading > loadAllowanceMillis) spent += tick }
+        }
+    }
+
+    private fun loadingMillisSoFar(): Long = (inference as? xyz.fieldatlas.inference.OnDemandInference)?.loadingMillis ?: 0L
+    @Volatile private var loadingAtRunStart = 0L
+    /** [millis] from asking to the first word, less any model load in between: what reading the prompt took. */
+    private fun readingMillis(millis: Long): Long = (millis - (loadingMillisSoFar() - loadingAtRunStart)).coerceAtLeast(0L)
+
     private fun arithmetic(question: String, lead: String?, maxOutputTokens: Int): Flow<ResearchEvent> =
         withinPatience(question, arithmeticRun(question, lead, maxOutputTokens))
 
@@ -442,6 +476,7 @@ class ResearchOrchestrator(
             emit(ResearchEvent.Failed("Another local research run is active"))
             return@flow
         }
+        loadingAtRunStart = loadingMillisSoFar()
         try {
             val startedAt = monotonicMillis()
             val packed = PromptBuilder.buildArithmetic(question, lead)
@@ -462,7 +497,7 @@ class ResearchOrchestrator(
             }
             firstTokenAt?.let { first ->
                 val read = if (inference.reusedPromptTokens > 0) packed.prompt.substring(packed.savedPrefixChars) else packed.prompt
-                prefillSpeed.tokensPerSecond = PrefillSpeed.update(prefillSpeed.tokensPerSecond, TokenEstimate.of(read), first - startedAt)
+                prefillSpeed.tokensPerSecond = PrefillSpeed.update(prefillSpeed.tokensPerSecond, TokenEstimate.of(read), readingMillis(first - startedAt))
             }
             // The same offline rule as every other model answer: no "check online" a phone without signal cannot follow.
             val checked = AnswerChecks.removeOnlineAdvice(AnswerChecks.checkArithmetic(AnswerText.visible(output.toString()), question), question)
@@ -567,6 +602,7 @@ class ResearchOrchestrator(
             emit(ResearchEvent.Failed("Another local research run is active"))
             return@flow
         }
+        loadingAtRunStart = loadingMillisSoFar()
         try {
             val startedAt = monotonicMillis()
             _searchProgress.value = 0.0
@@ -610,7 +646,9 @@ class ResearchOrchestrator(
                 // replaces it when checked (the guide stays in Sources). Writing takes minutes on a phone, and until 22 Oct
                 // the screen showed only the call line meanwhile.
                 val meanwhile = GuideStandIn.NOTE + "\n\n" + xyz.fieldatlas.emergency.EmergencyGuideMatch.published(guide)
-                emit(ResearchEvent.Token(lead + meanwhile, replace = true))
+                // The published guide, not words of the model: shown as a Lead, so a model that never begins is stopped at the
+                // time limit with the guide left on screen, not called unfinished (5 Dec 2026 audit).
+                emit(ResearchEvent.Lead(lead + meanwhile))
                 suspend fun write(answer: Flow<String>) = answer.collect { token ->
                     if (firstAt == null) firstAt = monotonicMillis()
                     tokens++
@@ -1401,7 +1439,7 @@ class ResearchOrchestrator(
                         cite = knowledgeNotes > 0, shaped = false, firstAidCare = firstAidQuestion && (inference.writesFirstAid || firstAidHere && smallModelFirstAid == "careful"))
                     write(inference.generate(direct.prompt, outputBudget, savedPrefixChars = direct.savedPrefixChars))
                 }
-                firstAt?.let { at -> prefillSpeed.tokensPerSecond = PrefillSpeed.update(prefillSpeed.tokensPerSecond, TokenEstimate.of(first.prompt), at - generationStart) }
+                firstAt?.let { at -> prefillSpeed.tokensPerSecond = PrefillSpeed.update(prefillSpeed.tokensPerSecond, TokenEstimate.of(first.prompt), readingMillis(at - generationStart)) }
                 val raw = AnswerChecks.removeDoses(AnswerChecks.removeOfflineNarration(
                     AnswerChecks.removeOnlineAdvice(written.toString(), question), question), question, emptyList())
                 // With no notes the passages never reached the model: the screen lists them under the answer as the sources
@@ -1484,7 +1522,7 @@ class ResearchOrchestrator(
                 // Only the part of the prompt the engine read counts: a restored evidence block costs no reading time.
                 first?.let { at ->
                     val read = if (inference.reusedPromptTokens > 0) explanation.prompt.substring(explanation.savedPrefixChars) else explanation.prompt
-                    prefillSpeed.tokensPerSecond = PrefillSpeed.update(prefillSpeed.tokensPerSecond, TokenEstimate.of(read), at - generationStart)
+                    prefillSpeed.tokensPerSecond = PrefillSpeed.update(prefillSpeed.tokensPerSecond, TokenEstimate.of(read), readingMillis(at - generationStart))
                 }
                 val dosed = AnswerChecks.removeDoses(AnswerChecks.removeOfflineNarration(
                     AnswerChecks.removeOnlineAdvice(draft.toString(), question), question), question, selectedEvidence)
@@ -1798,7 +1836,7 @@ class ResearchOrchestrator(
             firstTokenAt?.let { first ->
                 val read = if (inference.reusedPromptTokens > 0) packed.prompt.substring(packed.savedPrefixChars) else packed.prompt
                 prefillSpeed.tokensPerSecond = PrefillSpeed.update(prefillSpeed.tokensPerSecond,
-                    TokenEstimate.of(read), first - generateStartedAt)
+                    TokenEstimate.of(read), readingMillis(first - generateStartedAt))
             }
             // Evidence-only answers: move a citation to the source its details actually come from
             // and correct a 12-hour time that disagrees with the 24-hour time the source states.

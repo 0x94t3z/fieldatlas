@@ -50,13 +50,19 @@ class OnDemandInference(
     override val writesFirstAid: Boolean get() = known()?.writesFirstAid ?: inner.writesFirstAid
     override val readsPassages: Boolean get() = known()?.readsPassages ?: inner.readsPassages
 
+    /** Time spent loading the model so far, so a turn that waited for a load does not count it as reading time. */
+    @Volatile var loadingMillis: Long = 0L
+        private set
+
     private suspend fun ready() {
         if (loaded) return
-        mutableLoading.value = ModelLoad(nowMillis(), expectedLoadMillis())
+        val started = nowMillis()
+        mutableLoading.value = ModelLoad(started, expectedLoadMillis())
         try {
             load()
         } finally {
             mutableLoading.value = null
+            loadingMillis += (nowMillis() - started).coerceAtLeast(0L)
         }
     }
 
