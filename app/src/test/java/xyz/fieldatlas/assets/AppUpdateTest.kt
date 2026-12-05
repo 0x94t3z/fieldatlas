@@ -34,6 +34,10 @@ class AppUpdateTest {
         val json = Json.encodeToString(KnowledgeCatalog(1, listOf(pack), release()))
         assertEquals(release(), KnowledgeCatalog.parse(json).app)
         assertNull(KnowledgeCatalog.parse(Json.encodeToString(KnowledgeCatalog(1, listOf(pack)))).app)
+        // A listing this build cannot use is left out, and the collections still load (5 Dec 2026 audit).
+        val unusable = KnowledgeCatalog.parse(Json.encodeToString(KnowledgeCatalog(1, listOf(pack), release().copy(versionName = "1.6.0-rc1"))))
+        assertNull(unusable.app)
+        assertEquals(listOf(pack), unusable.packs)
     }
 
     @Test fun theListedAppIsAPublishedReleaseOfThisApp() {
@@ -58,9 +62,8 @@ class AppUpdateTest {
             release().copy(versionName = "1.4.12-beta"),
         ).forEach { bad ->
             assertThrows(bad.toString(), IllegalArgumentException::class.java) { bad.validate() }
-            assertThrows(IllegalArgumentException::class.java) {
-                KnowledgeCatalog.parse(Json.encodeToString(KnowledgeCatalog(1, listOf(pack), bad)))
-            }
+            // A catalog with such a listing keeps its collections and drops the listing (since 1.5.0's audit, 5 Dec 2026).
+            assertNull(bad.toString(), KnowledgeCatalog.parse(Json.encodeToString(KnowledgeCatalog(1, listOf(pack), bad))).app)
         }
     }
 

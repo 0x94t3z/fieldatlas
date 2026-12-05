@@ -117,7 +117,8 @@ object ModelOffers {
         repackMinimumMemoryBytes = 7_000_000_000L,
         // On a 6 GB Redmi 13C, mapped from its file, answers took 3 to 6 minutes in airplane mode (24 Oct, six questions asked twice)
         // and one took 47 minutes with Wi-Fi on and other apps awake, while Android was killing apps for memory.
-        // The 2B is the recommended choice below 12 GB; the 4B stays available there, with that warning. On 12 GB phones
+        // From 1.4.7 to 1.4.11 the 2B was the recommended choice below 12 GB, and since 1.5.0 the reader is on every phone;
+        // the 4B stays available, with that warning below 12 GB. On 12 GB phones
         // contributors timed it at 27 s to 1.5 min (OnePlus 13R) and up to 5.5 min (POCO X6 Neo); fast answers from the saved
         // passages come first (2 Nov 2026), so the 4B is recommended only where it is quick enough.
         recommendedMinimumMemoryBytes = 11_000_000_000L,
@@ -184,7 +185,8 @@ object ModelOffers {
     )
 
     /**
-     * Qwen3.5 2B everywhere, and the 4B on phones with the memory for it. Gemma 4 E2B was tried as a second choice;
+     * The reader first on every phone, Qwen3.5 2B, and the 4B on phones with the memory for it. Gemma 4 E2B was tried as a
+     * second choice;
      * asked 20 fresh questions in the app on a Redmi 13C and graded blind, it scored 3.75 of 10 against 4.65 for
      * Qwen3.5 2B, answering "the excerpts do not contain this" where Qwen explained.
      */
@@ -210,7 +212,7 @@ object ModelOffers {
 
     /** Said wherever a model that is slow on this phone can be chosen (setup, Library). */
     const val SLOW_ON_THIS_PHONE = "Slow on this phone's memory: answers take several minutes, and can take much longer " +
-        "while other apps are open. Qwen3.5 2B is recommended here."
+        "while other apps are open. The Qwen3.5 2B reader is recommended here."
 
     fun byId(id: String): ModelOffer? = all.firstOrNull { it.id == id }
 }

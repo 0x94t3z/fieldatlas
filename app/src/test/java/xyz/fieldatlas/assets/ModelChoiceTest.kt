@@ -27,22 +27,22 @@ class ModelChoiceTest {
     private fun chooseModel(models: List<InstalledAsset>, memory: Long, unfinished: String?) =
         chooseModel(models, memory, unfinished, ::offerFor)
 
-    private val compact = model(ModelOffers.recommended.id)
+    private val reader = model(ModelOffers.recommended.id)
     private val larger = model(largerOffer.id, active = true)
 
     @Test fun theSelectedModelLoadsWhenThePhoneHasTheMemory() {
-        val choice = chooseModel(listOf(compact, larger), eightGb, unfinishedLoad = null)
+        val choice = chooseModel(listOf(reader, larger), eightGb, unfinishedLoad = null)
         assertSame(larger, choice.pack)
         assertNull(choice.notice)
     }
 
     @Test fun withNothingSelectedTheFirstModelLoads() {
-        assertSame(compact, chooseModel(listOf(compact, larger.copy(active = false)), eightGb, null).pack)
+        assertSame(reader, chooseModel(listOf(reader, larger.copy(active = false)), eightGb, null).pack)
     }
 
     @Test fun aPhoneWithoutTheMemoryGetsTheRecommendedModelAndIsTold() {
-        val choice = chooseModel(listOf(larger, compact), fourGb, null)
-        assertSame(compact, choice.pack)
+        val choice = chooseModel(listOf(larger, reader), fourGb, null)
+        assertSame(reader, choice.pack)
         assertEquals("Larger model needs a phone with 6 GB of memory or more, so Qwen3.5 2B reader answers instead.", choice.notice)
     }
 
@@ -53,18 +53,18 @@ class ModelChoiceTest {
     }
 
     @Test fun aLoadTheAppDidNotSurviveFallsBackOnce() {
-        val choice = chooseModel(listOf(compact, larger), eightGb, modelLoadKey(larger))
-        assertSame(compact, choice.pack)
+        val choice = chooseModel(listOf(reader, larger), eightGb, modelLoadKey(larger))
+        assertSame(reader, choice.pack)
         assertEquals("Field Atlas closed while loading Larger model last time, so Qwen3.5 2B reader answers instead. Choose Larger model here to try it again.", choice.notice)
     }
 
     @Test fun anUnfinishedLoadOfAnotherModelOrVersionIsIgnored() {
-        assertSame(larger, chooseModel(listOf(compact, larger), eightGb, "${larger.id}:0.9.0").pack)
-        assertSame(larger, chooseModel(listOf(compact, larger), eightGb, modelLoadKey(compact)).pack)
+        assertSame(larger, chooseModel(listOf(reader, larger), eightGb, "${larger.id}:0.9.0").pack)
+        assertSame(larger, chooseModel(listOf(reader, larger), eightGb, modelLoadKey(reader)).pack)
     }
 
     @Test fun theRecommendedModelNeverFallsBack() {
-        val selected = compact.copy(active = true)
+        val selected = reader.copy(active = true)
         val choice = chooseModel(listOf(selected, larger.copy(active = false)), eightGb, modelLoadKey(selected))
         assertSame(selected, choice.pack)
         assertNull(choice.notice)
@@ -79,8 +79,8 @@ class ModelChoiceTest {
 
     @Test fun anImportedModelIsNamedByItsTitle() {
         val imported = model("minicpm5-1b-q4-k-m", active = true)
-        val choice = chooseModel(listOf(compact, imported), sixGb, modelLoadKey(imported))
-        assertSame(compact, choice.pack)
+        val choice = chooseModel(listOf(reader, imported), sixGb, modelLoadKey(imported))
+        assertSame(reader, choice.pack)
         assertTrue(choice.notice!!, "loading minicpm5-1b-q4-k-m title last time" in choice.notice!!)
     }
 
@@ -89,9 +89,10 @@ class ModelChoiceTest {
     }
 
     @Test fun aLargerModelThatFitsTakesOverOnceDownloaded() {
-        assertTrue(takesOver(ModelOffers.larger, ModelOffers.recommended.id, twelveGb))
+        // The 4B fetched on a 12 GB phone that answered with Qwen3.5 2B is used from then on.
+        assertTrue(takesOver(ModelOffers.larger, ModelOffers.compact.id, twelveGb))
         // Below 12 GB the 4B is not recommended (since 1.4.7): downloaded, it waits in Library until chosen.
-        assertFalse(takesOver(ModelOffers.larger, ModelOffers.recommended.id, eightGb))
+        assertFalse(takesOver(ModelOffers.larger, ModelOffers.compact.id, eightGb))
         // Nothing in use yet: the download is the model.
         assertTrue(takesOver(ModelOffers.recommended, null, eightGb))
         // The 2B fetched as a fallback while the 4B answers waits in Library.
@@ -105,6 +106,17 @@ class ModelChoiceTest {
         assertFalse(takesOver(ModelOffers.larger, "imported-model", eightGb))
     }
 
+    // 5 Dec 2026 audit: the reader, offered first on every phone, was replaced by any larger model downloaded after it.
+    @Test fun theReaderIsNotReplacedByALargerDownload() {
+        for (memory in listOf(fourGb, sixGb, eightGb, twelveGb, 16_000_000_000L)) {
+            assertFalse(takesOver(ModelOffers.compact, ModelOffers.recommended.id, memory))
+            assertFalse(takesOver(ModelOffers.larger, ModelOffers.recommended.id, memory))
+        }
+        // The reader fetched where Qwen3.5 2B, the default before 1.5.0, answers is used from then on.
+        assertTrue(takesOver(ModelOffers.recommended, ModelOffers.compact.id, sixGb))
+        assertTrue(takesOver(ModelOffers.recommended, ModelOffers.compact.id, twelveGb))
+    }
+
     // Gemma 4 26B, retired in 1.4.3, stayed selected on a phone after updates (3 Dec 2026).
     private val gemma = model(ModelOffers.largest.id, active = true)
     private val fourB = model(ModelOffers.larger.id)
@@ -116,13 +128,13 @@ class ModelChoiceTest {
         assertEquals("Gemma 4 26B is no longer offered: on a phone it can take far too long to answer, so " +
             "${ModelOffers.larger.name} answers instead. Choose Gemma 4 26B here to use it again.", choice.notice)
         // Since 1.5.0 the smaller model setup offers first is preferred on every phone.
-        assertSame(compact, chooseModel(listOf(gemma, compact, fourB), twelveGb, null, ::offerFor).pack)
-        assertSame("the 4B is not recommended on 6 GB: the 2B answers", compact,
-            chooseModel(listOf(gemma, compact, fourB), sixGb, null, ::offerFor).pack)
+        assertSame(reader, chooseModel(listOf(gemma, reader, fourB), twelveGb, null, ::offerFor).pack)
+        assertSame("the 4B is not recommended on 6 GB: the reader answers", reader,
+            chooseModel(listOf(gemma, reader, fourB), sixGb, null, ::offerFor).pack)
     }
 
     @Test fun aRetiredModelChosenAgainIsKept() {
-        val choice = chooseModel(listOf(gemma, compact), twelveGb, null, ::offerFor, keepRetired = true)
+        val choice = chooseModel(listOf(gemma, reader), twelveGb, null, ::offerFor, keepRetired = true)
         assertSame(gemma, choice.pack)
         assertNull(choice.notice)
     }

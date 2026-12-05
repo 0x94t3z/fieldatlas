@@ -11,13 +11,15 @@ data class KnowledgeCatalog(
     val app: AppRelease? = null,
 ) {
     companion object {
-        fun parse(json: String): KnowledgeCatalog = Json { ignoreUnknownKeys = true }.decodeFromString<KnowledgeCatalog>(json).also { catalog ->
+        fun parse(json: String): KnowledgeCatalog = Json { ignoreUnknownKeys = true }.decodeFromString<KnowledgeCatalog>(json).let { read ->
+            // An app listing this build cannot use ("1.6.0-rc1", a bad link) is left out; the collections still refresh.
+            read.copy(app = read.app?.takeIf { runCatching { it.validate() }.isSuccess })
+        }.also { catalog ->
             require(catalog.schemaVersion == 1) { "Unsupported knowledge catalog version" }
             require(catalog.packs.size in 1..500) { "Invalid catalog entry count" }
             require(catalog.packs.map { it.id to it.version }.distinct().size == catalog.packs.size) {
                 "Knowledge catalog contains duplicate pack versions"
             }
-            catalog.app?.validate()
             catalog.packs.forEach { pack ->
                 require(pack.id.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) { "Invalid pack id" }
                 require(pack.version.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) { "Invalid pack version" }

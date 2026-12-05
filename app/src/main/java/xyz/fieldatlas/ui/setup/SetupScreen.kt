@@ -70,7 +70,7 @@ fun SetupScreen(
 ) {
     val recommended = ModelOffers.recommended
     val downloadingOffer = modelChoices.firstOrNull { it.id == (downloadingModelId ?: recommended.id) } ?: recommended
-    // The model in use when there is one: an installed 4B on a 6 GB phone is shown as itself, not as the recommended 2B.
+    // The model in use when there is one: an installed 4B on a 6 GB phone is shown as itself, not as the recommended reader.
     val model = packs.filter { it.type == PackType.MODEL }.let { models -> models.firstOrNull { it.active } ?: models.firstOrNull() }
     val busy = importing || downloading || otherModelDownloading || knowledgeDownloadKey != null
     val blockedReason = when {

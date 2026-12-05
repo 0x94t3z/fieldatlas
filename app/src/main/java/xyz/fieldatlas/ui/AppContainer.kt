@@ -174,12 +174,15 @@ class AppContainer(context: Context) {
     // the model it will get.
     private val contextLengths = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
+    /** The model the next load will bring in: the one [loadModel] chooses, before it is loaded. */
+    private fun nextModelPack(): InstalledAsset? = runCatching {
+        xyz.fieldatlas.assets.chooseModel(packs.value.filter { it.type == PackType.MODEL }, deviceMemoryBytes,
+            modelPreferences.getString(UNFINISHED_LOAD, null), keepRetired = modelPreferences.getBoolean(KEEP_RETIRED, false)).pack
+    }.getOrNull()
+
     /** The model the next load will use and how it answers, read from its pack without loading it; null when none is installed. */
     private fun nextModelProfile(): xyz.fieldatlas.inference.ModelProfile? {
-        val pack = runCatching {
-            xyz.fieldatlas.assets.chooseModel(packs.value.filter { it.type == PackType.MODEL }, deviceMemoryBytes,
-                modelPreferences.getString(UNFINISHED_LOAD, null), keepRetired = modelPreferences.getBoolean(KEEP_RETIRED, false)).pack
-        }.getOrNull() ?: return null
+        val pack = nextModelPack() ?: return null
         val file = java.io.File(pack.rootPath, "model.gguf")
         val context = contextLengths.getOrPut(file.absolutePath) {
             // Read once per file, from the research worker that asks: a header read of a few kilobytes.
@@ -196,7 +199,8 @@ class AppContainer(context: Context) {
 
     /** How long the selected model last took to load on this phone, for the progress shown while a question waits for it. */
     private fun expectedLoadMillis(): Long? {
-        val pack = packs.value.firstOrNull { it.type == PackType.MODEL && it.active } ?: return null
+        // The model about to load, which on a phone moved off a retired model is not the one marked active yet.
+        val pack = nextModelPack() ?: return null
         return modelPreferences.getLong(LOAD_MILLIS_PREFIX + pack.id, -1L).takeIf { it > 0 }
     }
 
@@ -696,7 +700,9 @@ class AppContainer(context: Context) {
      */
     private val prefillSpeed = object : xyz.fieldatlas.research.PrefillSpeed {
         private val prefs = appContext.getSharedPreferences("research", Context.MODE_PRIVATE)
-        private fun key() = xyz.fieldatlas.research.PrefillSpeed.storageKey(loadedModel?.first)
+        // Before the model loads (it loads when a turn first needs it) the speed asked for is the coming model's, not
+        // the 2B's, whose key a missing model id used to fall back to (5 Dec 2026 audit).
+        private fun key() = xyz.fieldatlas.research.PrefillSpeed.storageKey(loadedModel?.first ?: nextModelPack()?.id)
         override var tokensPerSecond: Double?
             get() = prefs.getFloat(key(), -1f).takeIf { it > 0f }?.toDouble()
             set(value) {

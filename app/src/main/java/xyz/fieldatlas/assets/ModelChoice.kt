@@ -69,15 +69,19 @@ fun chooseModel(
 }
 
 /**
- * Whether a model just downloaded is used from then on: when it is recommended for this phone and is larger than the one
- * in use ([activeId], null when none is), as the 4B fetched on an 8 GB phone that answered with the 2B. A smaller one,
- * kept as a fallback, or one only allowed here (the 4B on a 6 GB phone) waits in Library; a model the app does not offer
- * is never replaced.
+ * Whether a model just downloaded is used from then on: when nothing is in use ([activeId] null); when it is the reader
+ * and Qwen3.5 2B, the default before 1.5.0, answers; or when it is recommended for this phone and larger than the one in
+ * use, as the 4B fetched on a 12 GB phone that answered with the 2B. The reader, offered first on every phone since
+ * 1.5.0, is never replaced this way: on 5 Dec 2026 a reader user who added Qwen3.5 2B, a larger file, was switched to it
+ * without a word. A smaller model kept as a fallback, or one only allowed here (the 4B on a 6 GB phone), waits in
+ * Library; a model the app does not offer is never replaced.
  */
 fun takesOver(offer: ModelOffer, activeId: String?, deviceMemoryBytes: Long, offerFor: (String) -> ModelOffer? = ModelOffers::byId): Boolean {
     if (!offer.fits(deviceMemoryBytes)) return false
     if (activeId == null) return true
     if (activeId == offer.id) return false
+    if (activeId == ModelOffers.recommended.id) return false
+    if (offer.id == ModelOffers.recommended.id && activeId == ModelOffers.compact.id) return true
     // A model this phone is not recommended (the 4B on a 6 GB phone) waits in Library until it is chosen there.
     if (!offer.recommendedOn(deviceMemoryBytes)) return false
     val active = offerFor(activeId) ?: return false
