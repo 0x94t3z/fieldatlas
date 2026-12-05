@@ -1,5 +1,5 @@
 diff --git a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
-index 03ab96cfd..ab8a2442d 100644
+index 03ab96cfd..c1533ce67 100644
 --- a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
 +++ b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
 @@ -1,5 +1,7 @@
@@ -323,7 +323,7 @@ index 03ab96cfd..ab8a2442d 100644
  
      // Handle context overflow
      const int max_batch_size = DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM;
-@@ -399,20 +544,53 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processSystemPrompt(
+@@ -399,20 +544,54 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processSystemPrompt(
      return 0;
  }
  
@@ -368,7 +368,8 @@ index 03ab96cfd..ab8a2442d 100644
      // Reset short-term states
      reset_short_term_states();
 +    g_reused_tokens = 0;
-+    g_abort_prompt.store(false);
++    // Field Atlas: the stop flag is cleared when the turn starts (apply_system_prompt, from resetConversation), not
++    // here: a Stop that arrives between the reset and this call must still stop this prompt.
 +    const auto *const saved_prefix_chars = env->GetStringUTFChars(jsaved_prefix, nullptr);
 +    const std::string saved_prefix(saved_prefix_chars);
 +    env->ReleaseStringUTFChars(jsaved_prefix, saved_prefix_chars);
@@ -379,7 +380,7 @@ index 03ab96cfd..ab8a2442d 100644
      std::string formatted_user_prompt(user_prompt);
  
      // Format user prompt if applicable
-@@ -424,9 +602,6 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
+@@ -424,9 +603,6 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
  
      // Decode formatted user prompts
      auto user_tokens = common_tokenize(g_context, formatted_user_prompt, has_chat_template, has_chat_template);
@@ -389,7 +390,7 @@ index 03ab96cfd..ab8a2442d 100644
  
      // Ensure user prompt doesn't exceed the context size by truncating if necessary.
      const int user_prompt_size = (int) user_tokens.size();
-@@ -437,15 +612,72 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
+@@ -437,15 +613,72 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
          LOGw("%s: User prompt too long! Skipped %d tokens!", __func__, skipped_tokens);
      }
  
@@ -465,7 +466,7 @@ index 03ab96cfd..ab8a2442d 100644
      return 0;
  }
  
-@@ -531,7 +763,6 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_generateNextToken(
+@@ -531,7 +764,6 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_generateNextToken(
      jstring result = nullptr;
      if (is_valid_utf8(cached_token_chars.c_str())) {
          result = env->NewStringUTF(cached_token_chars.c_str());
@@ -473,7 +474,7 @@ index 03ab96cfd..ab8a2442d 100644
  
          assistant_ss << cached_token_chars;
          cached_token_chars.clear();
-@@ -549,6 +780,7 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, job
+@@ -549,6 +781,7 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, job
      // Reset long-term & short-term states
      reset_long_term_states();
      reset_short_term_states();
@@ -481,7 +482,7 @@ index 03ab96cfd..ab8a2442d 100644
  
      // Free up resources
      common_sampler_free(g_sampler);
-@@ -558,8 +790,139 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, job
+@@ -558,8 +791,139 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, job
      llama_model_free(g_model);
  }
  
@@ -622,7 +623,7 @@ index 03ab96cfd..ab8a2442d 100644
 +    return result;
 +}
 diff --git a/examples/llama.android/lib/src/main/java/com/arm/aichat/InferenceEngine.kt b/examples/llama.android/lib/src/main/java/com/arm/aichat/InferenceEngine.kt
-index 26c166872..9572bb6f2 100644
+index 26c166872..d1591addc 100644
 --- a/examples/llama.android/lib/src/main/java/com/arm/aichat/InferenceEngine.kt
 +++ b/examples/llama.android/lib/src/main/java/com/arm/aichat/InferenceEngine.kt
 @@ -4,6 +4,9 @@ import com.arm.aichat.InferenceEngine.State
@@ -635,7 +636,7 @@ index 26c166872..9572bb6f2 100644
  /**
   * Interface defining the core LLM inference operations.
   */
-@@ -27,8 +30,74 @@ interface InferenceEngine {
+@@ -27,8 +30,76 @@ interface InferenceEngine {
  
      /**
       * Sends a user prompt to the loaded model and returns a Flow of generated tokens.
@@ -651,7 +652,9 @@ index 26c166872..9572bb6f2 100644
 +
 +    /**
 +     * Field Atlas: stops the prompt being read (at its next batch) or the answer being written (at its next token), from
-+     * any thread. The stopped [sendUserPrompt] flow then ends without further tokens and the engine is ready again.
++     * any thread. The stopped [sendUserPrompt] flow then ends without further tokens. The stop holds until the next
++     * [resetConversation] or [setSystemPrompt], so a stop sent just before a prompt starts still applies to it: start
++     * every turn with [resetConversation].
 +     */
 +    fun abortGeneration() {}
 +
@@ -712,7 +715,7 @@ index 26c166872..9572bb6f2 100644
      /**
       * Runs a benchmark with the specified parameters.
 diff --git a/examples/llama.android/lib/src/main/java/com/arm/aichat/internal/InferenceEngineImpl.kt b/examples/llama.android/lib/src/main/java/com/arm/aichat/internal/InferenceEngineImpl.kt
-index a293796f9..1c0b1d714 100644
+index a293796f9..5bfba41a7 100644
 --- a/examples/llama.android/lib/src/main/java/com/arm/aichat/internal/InferenceEngineImpl.kt
 +++ b/examples/llama.android/lib/src/main/java/com/arm/aichat/internal/InferenceEngineImpl.kt
 @@ -3,9 +3,10 @@ package com.arm.aichat.internal
@@ -803,7 +806,15 @@ index a293796f9..1c0b1d714 100644
      private val _state =
          MutableStateFlow<InferenceEngine.State>(InferenceEngine.State.Uninitialized)
      override val state: StateFlow<InferenceEngine.State> = _state.asStateFlow()
-@@ -214,9 +239,48 @@ internal class InferenceEngineImpl private constructor(
+@@ -198,6 +223,7 @@ internal class InferenceEngineImpl private constructor(
+ 
+             Log.i(TAG, "Sending system prompt...")
+             _readyForSystemPrompt = false
++            _cancelGeneration = false
+             _state.value = InferenceEngine.State.ProcessingSystemPrompt
+             processSystemPrompt(prompt).let { result ->
+                 if (result != 0) {
+@@ -214,9 +240,51 @@ internal class InferenceEngineImpl private constructor(
      /**
       * Send plain text user prompt to LLM, which starts generating tokens in a [Flow]
       */
@@ -811,6 +822,9 @@ index a293796f9..1c0b1d714 100644
 +        check(_state.value is InferenceEngine.State.ModelReady) {
 +            "Conversation reset requires a ready model"
 +        }
++        // Field Atlas: a turn starts here, so a stop asked for during the turn before is forgotten here, and a stop asked
++        // for after this point, even before the prompt is sent, applies to this turn.
++        _cancelGeneration = false
 +        resetConversationNative(systemPrompt).let { result ->
 +            if (result != 0) {
 +                throw IllegalStateException("Failed to reset conversation: $result")
@@ -852,13 +866,11 @@ index a293796f9..1c0b1d714 100644
      ): Flow<String> = flow {
          require(message.isNotEmpty()) { "User prompt discarded due to being empty!" }
          check(_state.value is InferenceEngine.State.ModelReady) {
-@@ -227,10 +291,16 @@ internal class InferenceEngineImpl private constructor(
+@@ -227,10 +295,14 @@ internal class InferenceEngineImpl private constructor(
              Log.i(TAG, "Sending user prompt...")
              _readyForSystemPrompt = false
              _state.value = InferenceEngine.State.ProcessingUserPrompt
 +            _promptProgress.value = null
-+            // Field Atlas: a stop asked for during an earlier prompt applies to that prompt only.
-+            _cancelGeneration = false
  
 -            processUserPrompt(message, predictLength).let { result ->
 +            processUserPrompt(message, predictLength, savedPrefix).let { result ->
@@ -870,7 +882,7 @@ index a293796f9..1c0b1d714 100644
                      return@flow
                  }
              }
-@@ -262,6 +332,17 @@ internal class InferenceEngineImpl private constructor(
+@@ -262,6 +334,17 @@ internal class InferenceEngineImpl private constructor(
      /**
       * Benchmark the model
       */

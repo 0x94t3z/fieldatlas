@@ -196,7 +196,6 @@ class LlamaGatewayJvmTest {
         override fun sendUserPrompt(message: String, predictLength: Int, savedPrefix: String): Flow<String> = flow {
             calls += "prefix:$savedPrefix"
             state.value = InferenceEngine.State.Generating
-            abortRequested = false
             if (readUntilStopped) {
                 val started = System.currentTimeMillis()
                 var step = 0
@@ -220,9 +219,11 @@ class LlamaGatewayJvmTest {
             }
         }
 
+        // As the engine does since 1.5.0's audit: a stop is forgotten when the next turn starts, not when its prompt is sent.
         override fun resetConversation(systemPrompt: String) {
             resetThread = Thread.currentThread().id
             calls += "reset:$systemPrompt"
+            abortRequested = false
         }
 
         override fun setSamplerSeed(seed: Int) {

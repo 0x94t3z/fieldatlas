@@ -436,6 +436,9 @@ class ResearchViewModel(
         }
         refiningJobs.clear()
         mutableUiState.update { if (it.refining) it.copy(refining = false) else it }
+        // A note being written for an answer finished in the background is given up too; its card must not keep saying
+        // it is reading (5 Dec 2026 audit).
+        asides.filter { it.sink.state.refining }.forEach { aside -> settleBackground(aside.sink, aside.sink.state.copy(refining = false)) }
     }
 
     private fun stopRunning() {

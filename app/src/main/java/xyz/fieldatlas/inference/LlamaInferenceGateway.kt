@@ -7,9 +7,12 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -166,14 +169,28 @@ class LlamaInferenceGateway internal constructor(
                 }
                 try {
                     val safe = withoutControlTokens(prompt)
-                    engine.sendUserPrompt(safe, maxTokens, safe.take(savedPrefixChars.coerceIn(0, safe.length))).collect { token ->
-                        lastProgressAt.set(nowMillis())
-                        emit(token)
-                        generated.append(token)
-                        // The engine streams one piece per sampled token, so reaching the budget means it was cut off.
-                        if (++pieces >= maxTokens) lastHitLimit = true
-                        if (generated.length >= MIN_LOOP_CHARS * 2 && hasDuplicatedTail(generated)) {
-                            throw GenerationLoopStopped()
+                    coroutineScope {
+                        // Stop, a time limit or a new question cancels this coroutine, but the engine's flow finishes only
+                        // when its native call returns, and reading a prompt is one native call that can run for minutes.
+                        // This child is cancelled the moment the turn is, and tells the engine to stop at its next step.
+                        val reading = AtomicBoolean(true)
+                        val stopper = launch(start = CoroutineStart.UNDISPATCHED) {
+                            try { awaitCancellation() } finally { if (reading.get()) engine.abortGeneration() }
+                        }
+                        try {
+                            engine.sendUserPrompt(safe, maxTokens, safe.take(savedPrefixChars.coerceIn(0, safe.length))).collect { token ->
+                                lastProgressAt.set(nowMillis())
+                                emit(token)
+                                generated.append(token)
+                                // The engine streams one piece per sampled token, so reaching the budget means it was cut off.
+                                if (++pieces >= maxTokens) lastHitLimit = true
+                                if (generated.length >= MIN_LOOP_CHARS * 2 && hasDuplicatedTail(generated)) {
+                                    throw GenerationLoopStopped()
+                                }
+                            }
+                        } finally {
+                            reading.set(false)
+                            stopper.cancel()
                         }
                     }
                 } catch (stopped: GenerationLoopStopped) {
