@@ -108,7 +108,9 @@ class SlowModelAnswerTest {
             override val state: StateFlow<InferenceState> = MutableStateFlow(InferenceState.Idle)
         }, load = { awaitCancellation() }, profile = { null })
         val events = kotlinx.coroutines.withTimeout(10_000) {
-            ResearchOrchestrator(Retriever { _, _, _ -> listOf(boat) }, hung, answerWaitMillis = 300, answerLimitMillis = 1_000,
+            // The overall limit is far from the wait: their short ticks stretch unevenly on a slow machine, and on CI
+            // a 1 s limit ended first (6 Dec 2026).
+            ResearchOrchestrator(Retriever { _, _, _ -> listOf(boat) }, hung, answerWaitMillis = 300, answerLimitMillis = 5_000,
                 loadAllowanceMillis = 500).research("Do boats float?").toList()
         }
         assertTrue(answer(events), answer(events).startsWith("The model was stopped after 1 minute without starting its answer."))
