@@ -1,6 +1,26 @@
 # Release audit
 
-Updated 6 December 2026. **Owner approved v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.4.1, v1.4.2, v1.4.3, v1.4.4, v1.4.5, v1.4.6, v1.4.7, v1.4.8, v1.4.9, v1.4.10, v1.4.11 and v1.5.0 as public releases (not prereleases). That is a publication decision, not a claim that the quality gates below have passed.** Remaining quality and verification gaps below still apply. This is the single maintained readiness document. Historical release evidence remains in Git history and published release tags.
+Updated 7 December 2026. **Owner approved v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.4.1, v1.4.2, v1.4.3, v1.4.4, v1.4.5, v1.4.6, v1.4.7, v1.4.8, v1.4.9, v1.4.10, v1.4.11, v1.5.0 and v1.5.1 as public releases (not prereleases). That is a publication decision, not a claim that the quality gates below have passed.** Remaining quality and verification gaps below still apply. This is the single maintained readiness document. Historical release evidence remains in Git history and published release tags.
+
+## v1.5.1 release (7 December 2026)
+
+Published on 7 December 2026 at 06:10 UTC as [v1.5.1](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.1),
+not a prerelease and marked latest, with `fieldatlas.apk` and `fieldatlas.apk.sha256` attached. The tag is on
+`2548ca6`, which adds the release notes to `b07be51`, the commit the APK was built from with a clean working tree
+apart from the llama.cpp submodule (the pinned commit plus the committed patch and nothing else); `017d67d` between
+them changes one Python test. Version 1.5.1 (36), 103,786,685 bytes, SHA-256
+`767f4e33ab144f8f67090619dad6992b3d1c93e3d628e850a7e894da8c65e056`, signed with the public release certificate
+(`131127512c99a625acd0dd4baf20e1c7cd240b0fd573449197070000e3d6b666`); hashed before upload, from the uploaded copy
+of the draft and from its public link, all match. `catalog-2.json` lists 1.5.1 as the app update, so 1.5.0 is
+offered it.
+
+Changes from 1.5.0 build 35: questions about getting water ready show the water guide without an emergency call line
+(`6fbb13a`); someone ill after drinking, or stranded without water, keeps it. The bundled catalogs list the rebuilt
+travel guides (`2026.12.07-leviathan`) and their search by meaning add-on (`2026.12.07`) (`3912094`), built with the
+template fix in `9b12390`. Checks before signing: 1,935 unit tests and lint (no errors), the offline packaging audit,
+and the four Python suites. On the emulator, 1.5.1 was installed over build 35 with its data kept; the water question
+showed the guide with no call line and a child ill after drinking stream water showed the call line. Not checked on a
+phone.
 
 ## v1.5.0 release (5 December 2026)
 

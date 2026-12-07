@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.0/fieldatlas.apk">Download for Android</a></strong> ·
+  <strong><a href="https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.1/fieldatlas.apk">Download for Android</a></strong> ·
   <a href="#watch-it-work">Demo</a> ·
   <a href="#for-developers">Docs</a> ·
   <a href="https://github.com/0x94t3z/fieldatlas">Source</a>
@@ -20,7 +20,7 @@
   <a href="#for-developers"><img src="https://img.shields.io/badge/inference-llama.cpp-174D3B?style=flat-square" alt="Inference: llama.cpp"></a>
 </p>
 
-<p align="center"><a href="https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0">v1.5.0 · Release</a> · Works offline after setup · No account required</p>
+<p align="center"><a href="https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.1">v1.5.1 · Release</a> · Works offline after setup · No account required</p>
 
 ---
 
@@ -56,8 +56,8 @@ collections and written by the model on your phone, with its sources underneath.
 
 You need an Android 13 or later phone with an arm64 processor.
 
-1. [Download the app](https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.0/fieldatlas.apk)
-   (about 100 MB, [SHA-256](https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.0/fieldatlas.apk.sha256)).
+1. [Download the app](https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.1/fieldatlas.apk)
+   (about 100 MB, [SHA-256](https://github.com/0x94t3z/fieldatlas/releases/download/v1.5.1/fieldatlas.apk.sha256)).
 2. Open it and follow Android's prompts to install it.
 3. In setup, download the model it recommends, the Qwen3.5 2B reader (1.3 GB).
 4. Add the collections you want. You can add more later in **Library**.
@@ -161,7 +161,8 @@ of version 1.2.0 on a 4 GB Infinix in airplane mode, and the [first public demo]
 
 | Version | What changed |
 | --- | --- |
-| [1.5.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0) (latest) | Places to eat are listed from the saved listings in about a second, a reader model trained to cite your sources is the default, Stop works while the model reads, and a model too slow for the phone is stopped. [Release notes](docs/releases/current.md) |
+| [1.5.1](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.1) (latest) | A small update: everyday water questions show the water guide without an emergency call line, and the travel guides were rebuilt so their sentences keep every word. [Release notes](docs/releases/current.md) |
+| [1.5.0](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.5.0) | Places to eat are listed from the saved listings in about a second, a reader model trained to cite your sources is the default, Stop works while the model reads, and a model too slow for the phone is stopped. [Release notes](docs/releases/field-atlas-1.5.0.md) |
 | [1.4.11](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.11) | A small update for the Mathematics: Prealgebra collection: the textbook is found for "how do I" questions, and its formulas are shown as readable text. [Release notes](docs/releases/field-atlas-1.4.11.md) |
 | [1.4.10](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.10) | A small safety update: an emergency the keyword rules miss now opens with the call line, above the same answer as before. [Release notes](docs/releases/field-atlas-1.4.10.md) |
 | [1.4.9](https://github.com/0x94t3z/fieldatlas/releases/tag/v1.4.9) | A safety update: a person found hanging or face down opens CPR, a stroke or swelling throat no longer opens choking, a fever no longer opens hypothermia, a high sugar no longer opens the low-sugar guide, a seizure is not read as an earthquake, and someone who fell in cold water is warmed. [Release notes](docs/releases/field-atlas-1.4.9.md) |
