@@ -52,7 +52,17 @@ yer zar zmw zwl""".split())
 PLACE_SECTIONS = {"see", "do", "eat", "drink", "sleep", "buy"}
 # Display templates whose argument is the readable text.
 UNIT_TEMPLATES = {"km": "km", "mi": "mi", "mile": "miles", "m": "m", "ft": "ft", "kg": "kg", "km/h": "km/h", "mph": "mph",
-                  "km2": "km²", "acre": "acres", "c": "°C", "f": "°F"}
+                  "km2": "km²", "acre": "acres", "c": "°C", "f": "°F",
+                  # Further unit templates found blank inside sentences of the 2026-09-01 dump ("speed limits are  on Autobahnen").
+                  "kmh": "km/h", "feet": "ft", "foot": "ft", "metre": "m", "meter": "m", "kilometer": "km", "kilometre": "km",
+                  "celsius": "°C", "fahrenheit": "°F", "in": "in", "inch": "in", "mm": "mm", "ha": "ha", "hectare": "ha",
+                  "ft2": "sq ft", "sqft": "sq ft", "squarefeet": "sq ft", "squarefoot": "sq ft", "mi2": "sq mi", "sqmi": "sq mi",
+                  "squaremile": "sq mi", "m2": "m²", "sqm": "m²", "lb": "lb", "pound": "lb", "yard": "yd", "yd": "yd", "ml": "ml"}
+# Templates that stand for fixed words: "declared a {{UNESCO}} in 1996" lost its noun (Porto, 6 Dec 2026).
+WORD_TEMPLATES = {"unesco": "UNESCO World Heritage Site", "unesco world heritage site": "UNESCO World Heritage Site",
+                  "snd": " – ", "emdash": "—", "okina": "ʻ", "@": "@", "!": "|"}
+# Road, line and code templates whose readable name is in their arguments.
+NAME_TEMPLATES = {"routebox entry", "aur", "nycs", "rbe", "faa lid", "email"}
 TEXT_TEMPLATES = {"warningbox", "cautionbox", "infobox", "pull quote", "quote", "iata", "icao", "nowrap", "lang",
                   "smallcaps", "sic", "nobr", "flag", "unbulleted list", "station", "phone", "pron"}
 NOT_GUIDES = re.compile(r"{{\s*(disamb|disambiguation|dab|surname|title index page|vfd|delete|redirect)\b", re.I)
@@ -101,11 +111,28 @@ def render_template(body: str, keep_listings: bool) -> str:
     if name in CURRENCY_CODES:
         amount = positional[0] if positional else ""
         return f"{name.upper()} {amount}".strip()
+    if name in WORD_TEMPLATES:
+        return WORD_TEMPLATES[name]
+    if name in NAME_TEMPLATES and positional:
+        return positional[0]
+    if name == "european road" and len(positional) >= 3:
+        # {{European road|UK|A|1094}} is the A1094.
+        return positional[1] + positional[2]
+    if name == "time" and positional:
+        return "–".join(p for p in positional[:2] if p)
+    if name in {"currency", "€"} and positional:
+        return f"{positional[0]} {positional[1]}" if name == "currency" and len(positional) >= 2 else f"€{positional[0]}"
+    if name == "maplink":
+        return named.get("name", "")
+    if name == "w" and positional:
+        return positional[-1]
+    if name == "isbn" and positional:
+        return f"ISBN {positional[0]}"
     if name in UNIT_TEMPLATES and positional:
         unit = UNIT_TEMPLATES[name]
         return f"{positional[0]}{unit}" if unit.startswith("°") else f"{positional[0]} {unit}"
-    if name == "convert" and len(positional) >= 2:
-        return f"{positional[0]} {positional[1]}"
+    if name in {"convert", "cvt"} and len(positional) >= 2:
+        return f"{positional[0]} {UNIT_TEMPLATES.get(positional[1].lower(), positional[1])}"
     if name == "frac" and positional:
         return {1: lambda p: f"1/{p[0]}", 2: lambda p: f"{p[0]}/{p[1]}"}.get(len(positional), lambda p: f"{p[0]} {p[1]}/{p[2]}")(positional)
     if name == "rint" and positional:
