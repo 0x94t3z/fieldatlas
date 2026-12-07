@@ -11,8 +11,8 @@ The 1.4.0 release measurements ([sets 4 to 6](docs/evaluation.md#140-release-bui
 | Encyclopedia (`wikipedia-encyclopedia`) | 2026.10.12-native-compressed-preview | 10,643,533,492 | `7d41d7fbe0419d703b03d3788a55109217ef57e6fac7754165cc8ccc37654d59` | Simple English Wikipedia CirrusSearch dump, 29 December 2025; English Wikipedia vital articles by section, read 6 October 2026; English Wikipedia CirrusSearch content index, 4 October 2026 | CC BY-SA 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-encyclopedia/tree/4a31af613133782cb6ba62d2a660a920e5a64cd6) |
 | Encyclopedia: search by meaning (`encyclopedia-meaning`) | 2026.11.03 | 888,091,697 | `bccd7a189c8b8e48f3f84194a8c627858b37d6e5713adf17ddea01172fd9a78b` | bge-small-en-v1.5 vectors of every Encyclopedia passage, clustered and compressed; no text (1.4.8 and later) | CC BY-SA 4.0, MIT (encoder) | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/835614ae13dae3aa8066ce58e673e0aff67d0a9a/encyclopedia-meaning/2026.11.03) |
 | Encyclopedia: search by meaning (`encyclopedia-index`) | 2026.11.02-leviathan | 244,396,881 | `2207866f20c6f51904ef39728ee4d52401dfa8b88ed2bcc42f84f2c8cf5f74db` | The Simple English Wikipedia lead sections of the Encyclopedia above (CirrusSearch dump, 29 December 2025), with bge-small-en-v1.5 vectors | CC BY-SA 4.0, MIT (encoder) | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/192878b42620bc21c4c87f7c22f86d507c6924d8/encyclopedia-index/2026.11.02-leviathan) |
-| Travel guides (`wikivoyage-guides`) | 2026.09.01-leviathan | 289,828,270 | `e67ab97828da0d73266e462b1bff08acd61125140cf797202806cd83234805de` | English Wikivoyage pages-articles dump, 1 September 2026, one passage per section | CC BY-SA 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/a27528359563795169f6e0b818537642290efab5/wikivoyage-guides/2026.09.01-leviathan) |
-| Travel guides: search by meaning (`wikivoyage-guides-meaning`) | 2026.11.03 | 76,458,856 | `eae1a1e88b81ef658fbb2f79cc3cd142228a73d405fc3f90a91b6b3386cea6d8` | bge-small-en-v1.5 vectors of every Travel guides passage, clustered and compressed; no text (1.4.8 and later) | CC BY-SA 4.0, MIT (encoder) | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/835614ae13dae3aa8066ce58e673e0aff67d0a9a/wikivoyage-guides-meaning/2026.11.03) |
+| Travel guides (`wikivoyage-guides`) | 2026.12.07-leviathan | 289,935,325 | `7a2c60c32873e6ff3d521a1817f4cacb32de262a76294da37fc89f83972f483d` | English Wikivoyage pages-articles dump, 1 September 2026, one passage per section | CC BY-SA 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/551b1c429fed8b966b32f9725a6f271cb0401864/wikivoyage-guides/2026.12.07-leviathan) |
+| Travel guides: search by meaning (`wikivoyage-guides-meaning`) | 2026.12.07 | 76,479,336 | `3da681eb6bae4be3c0f0f477cc1987d51a35f1fd8706e6269d98d79a712c4764` | bge-small-en-v1.5 vectors of every Travel guides passage, clustered and compressed; no text (1.4.8 and later) | CC BY-SA 4.0, MIT (encoder) | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/551b1c429fed8b966b32f9725a6f271cb0401864/wikivoyage-guides-meaning/2026.12.07) |
 | Travel places (`wikivoyage-places`) | 2026.09.1-leviathan | 215,077,879 | `c94daea43ae042048b7427fefc50abcee10a554a5a80fc359cc4fe9a273e8c63` | English Wikivoyage pages-articles dump, 1 September 2026 | CC BY-SA 4.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/a27528359563795169f6e0b818537642290efab5/wikivoyage-places/2026.09.1-leviathan) |
 | Vegan places (`osm-vegan-places`) | 2026.10.05-leviathan | 24,183,118 | `ace29e1c28492f88ed2c5f8dad58260ba3bbf6ea00fb21606ec720475c9ede7d` | OpenStreetMap via Overpass, 2 October 2026 | ODbL 1.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/a27528359563795169f6e0b818537642290efab5/osm-vegan-places/2026.10.05-leviathan) |
 | Essentials (`osm-essentials`) | 2026.10.05-leviathan | 986,143,236 | `f41811ed8fe4aa1883adb98a57cd75b60aaf30f918358eb3a5c391fc85f7e2d2` | OpenStreetMap via Overpass, 2 October 2026 | ODbL 1.0 | [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/a27528359563795169f6e0b818537642290efab5/osm-essentials/2026.10.05-leviathan) |
@@ -169,6 +169,17 @@ It replaces the 2025.12.29 guides pack under the same id. It is hosted on
 [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/a27528359563795169f6e0b818537642290efab5/wikivoyage-guides/2026.09.01); its
 `SOURCE.json` is kept in [build-sources](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/97f3f321a4f7e49df2b7f8575e35a2881e8b3e8b/build-sources/knowledge-wikivoyage-guides-2026.09.01). Field Atlas 1.4.0 offers
 this version, and later builds its `-leviathan` version; installing it switches the 2025.12.29 pack off.
+
+On 7 December 2026 the guides were rebuilt from the same dump as `2026.12.07-leviathan`. The first
+build dropped templates it did not know, so sentences lost words: "declared a in 1996" where Wikivoyage
+reads "declared a UNESCO World Heritage Site in 1996". The rebuild writes out the UNESCO template, unit
+and conversion templates, European road numbers, opening times, currency amounts, map links and route
+boxes; templates that carry no reading text (pronunciation, markers, index entries) are still dropped.
+31,674 guides, 363,882 passages; the `.fapack` is 289,935,325 bytes (660,537,344 installed), SHA-256
+`7a2c60c32873e6ff3d521a1817f4cacb32de262a76294da37fc89f83972f483d`, hosted on
+[Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/551b1c429fed8b966b32f9725a6f271cb0401864/wikivoyage-guides/2026.12.07-leviathan).
+Its meaning pack is rebuilt to match, because a meaning pack reads passages by their position in one exact
+edition.
 
 Both CirrusSearch packs were rebuilt a second time from their spools and were byte-identical.
 They were published on 2 October as releases `knowledge-simplewiki-2025.12.29` and
@@ -550,12 +561,14 @@ and has not been checked against exact search.
 | Meaning pack | Passages of | Vectors | Clusters | Bytes | Installed bytes | SHA-256 |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | `encyclopedia-meaning` | `wikipedia-encyclopedia` 2026.10.12-native-compressed-preview | 8,386,572 | 4,096 | 888,091,697 | 888,087,904 | `bccd7a189c8b8e48f3f84194a8c627858b37d6e5713adf17ddea01172fd9a78b` |
-| `wikivoyage-guides-meaning` | `wikivoyage-guides` 2026.09.01-leviathan | 363,815 | 1,024 | 76,458,856 | 76,457,312 | `eae1a1e88b81ef658fbb2f79cc3cd142228a73d405fc3f90a91b6b3386cea6d8` |
+| `wikivoyage-guides-meaning` | `wikivoyage-guides` 2026.12.07-leviathan | 363,882 | 1,024 | 76,479,336 | 76,477,792 | `3da681eb6bae4be3c0f0f477cc1987d51a35f1fd8706e6269d98d79a712c4764` |
 | `biology-meaning` | `world-knowledge-biology` 2026.10.18 | 900,714 | 2,048 | 133,028,790 | 133,027,168 | `55ba2a229d0842233de44d59ba557cdacf18f64fe0642c68bad3ab247edb18ea` |
 
-All three are hosted on
+The Encyclopedia and Biology packs are hosted on
 [Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/835614ae13dae3aa8066ce58e673e0aff67d0a9a), version
-`2026.11.03`. In `catalog-2.json` the Encyclopedia meaning pack replaces the November 2 `encyclopedia-index`
+`2026.11.03`. The travel guides meaning pack was rebuilt as version `2026.12.07` for the December guides
+edition with the same encoder and settings, and is hosted on
+[Hugging Face](https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/tree/551b1c429fed8b966b32f9725a6f271cb0401864/wikivoyage-guides-meaning/2026.12.07). In `catalog-2.json` the Encyclopedia meaning pack replaces the November 2 `encyclopedia-index`
 (the opening of each Simple English article), which `catalog.json` still lists for 1.4.7.
 
 ## Biology & longevity (October 18)

@@ -146,11 +146,11 @@ class KnowledgeCatalogTest {
         assertEquals("2207866f20c6f51904ef39728ee4d52401dfa8b88ed2bcc42f84f2c8cf5f74db", meaning.sha256)
         assertTrue(meaning.url.endsWith("/encyclopedia-index/2026.11.02-leviathan/encyclopedia-index-2026.11.02-leviathan.fapack"))
         val guides = catalog.packs.single { it.id == "wikivoyage-guides" }
-        assertEquals(289_828_270L, guides.bytes)
-        assertEquals(660_324_352L, guides.installedBytes)
-        assertEquals("e67ab97828da0d73266e462b1bff08acd61125140cf797202806cd83234805de", guides.sha256)
+        assertEquals(289_935_325L, guides.bytes)
+        assertEquals(660_537_344L, guides.installedBytes)
+        assertEquals("7a2c60c32873e6ff3d521a1817f4cacb32de262a76294da37fc89f83972f483d", guides.sha256)
         assertEquals("Travel", guides.category)
-        assertEquals("https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/a27528359563795169f6e0b818537642290efab5/wikivoyage-guides/2026.09.01-leviathan/wikivoyage-guides-2026.09.01-leviathan.fapack", guides.url)
+        assertEquals("https://huggingface.co/datasets/0x94t3z/fieldatlas-knowledge/resolve/551b1c429fed8b966b32f9725a6f271cb0401864/wikivoyage-guides/2026.12.07-leviathan/wikivoyage-guides-2026.12.07-leviathan.fapack", guides.url)
         assertTrue(catalog.packs.all { it.category.isNotBlank() })
     }
 
