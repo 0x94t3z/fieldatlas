@@ -192,7 +192,9 @@ class EmergencyGuideMatchTest {
             val guide = book.guides.single { it.id == match(question) }
             val shown = EmergencyGuideMatch.answer(guide, modelUnavailable = false, question = question, cautious = true)
             assertFalse(question, shown.contains(now))
-            assertTrue(question, shown.startsWith("**If this is an emergency"))
+            // No call line at all: getting water ready is not an emergency (6 Dec 2026).
+            assertFalse(question, shown.contains("call your local emergency number", ignoreCase = true))
+            assertTrue(question, shown.startsWith("_For safety, this is the guide as published"))
             for (step in guide.sections.flatMap { it.steps }) assertTrue(step, shown.contains(step))
         }
         // Already drank it and ill, stranded without water, or a poison swallowed: still "now" from the small model.

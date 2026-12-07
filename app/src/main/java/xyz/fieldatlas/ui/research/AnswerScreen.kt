@@ -153,7 +153,9 @@ fun AnswerScreen(
     // the slow live voice read the guide instead).
     val guideId = if (running) null else state.sources.singleOrNull()?.documentId
         ?.takeIf { it.startsWith("emergency:") && (state.answer.startsWith("**If this is an emergency") ||
-            state.answer.startsWith("**Call your local emergency number now")) }?.removePrefix("emergency:")
+            state.answer.startsWith("**Call your local emergency number now") ||
+            // A guide shown with no call line (getting water ready) opens with the app's note about the guide.
+            state.answer.startsWith("_")) }?.removePrefix("emergency:")
     // Under a call line there is still the line to hear, as before.
     val nothingToHear = state.answer.trim() == xyz.fieldatlas.research.CitedExplanation.GAP ||
         state.answer.trim() == xyz.fieldatlas.research.CitedExplanation.UNAVAILABLE

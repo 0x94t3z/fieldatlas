@@ -95,7 +95,10 @@ object GuideAnswerCheck {
      * or a swallowed poison, "if this is an emergency" otherwise.
      */
     fun callLine(question: String, guideFound: Boolean = true, guideId: String? = null, cautious: Boolean = false): String =
-        if ((describesLifeThreat(question) || swallowedSomething(question) || EmergencyGuideMatch.describesArrest(question)) &&
+        // Getting water ready with nothing wrong is no emergency: "how do I make water safe to drink?" opened the water guide
+        // with "if this is an emergency" (6 Dec 2026, 4 GB phone). Anyone who drank, is ill or is stranded keeps a call line.
+        if (guideId in PREPARATION_GUIDES && routinePreparation(question)) ""
+        else if ((describesLifeThreat(question) || swallowedSomething(question) || EmergencyGuideMatch.describesArrest(question)) &&
             !GENERAL.containsMatchIn(question.lowercase(Locale.ROOT).replace('’', '\'')) ||
             // A small model's answer cannot be trusted to say how urgent it is: any first-aid situation opens with "now" unless
             // it is minor or a general question. Sets 53-54: the rules kept missing new wordings of serious signs.
@@ -344,6 +347,7 @@ object GuideAnswerCheck {
     private val GENERAL = Regex("\\b(${EmergencyGuideMatch.TRIP_AHEAD}|just want(ed)? to know|before (my|a|the|our) (course|class|training|test|exam)|for (my|a|the|their|our) (course|class|badge|exam|test|training)|" +
         "first[- ]aid (course|class|badge|kit|box|training)|practi[sc]e|out of interest|trying to understand|in case (it|this|that) (ever )?happens|in general|" +
         "next (week|month|year)|starts? (on )?(solid|solids|school|nursery|weaning)|in case)\\b")
+    private val PREPARATION_GUIDES = setOf("safe-drinking-water")
     private val LIFE_THREAT_GUIDES = setOf("cpr", "choking", "severe-bleeding", "shock", "heart-attack", "stroke", "anaphylaxis", "opioid-overdose",
         "drowning", "carbon-monoxide")
     /** "How do you tell a heart attack from a cardiac arrest", "what's the difference": learning, not someone in trouble. */

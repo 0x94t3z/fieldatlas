@@ -269,13 +269,18 @@ class EmergencyRoutingTest {
                 text.contains("No first-aid guide saved on this phone covers this situation, so this answer gives no treatment steps for it."))
             assertEquals(question, "", small.prompt)
         }
-        // Getting ready for a hike still gets the water guide, under the softer line.
+        // Getting ready for a hike still gets the water guide, with no call line (6 Dec 2026).
         val events = ResearchOrchestrator(Retriever { _, _, _ -> emptyList() }, Recording("unused"), emergencyGuides = { guides })
             .research("How do I make stream water safe to drink when I am hiking?").toList()
         assertEquals(listOf("emergency:safe-drinking-water"), events.filterIsInstance<ResearchEvent.Sources>().flatMap { it.evidence }.map { it.documentId })
         val text = answer(events)
-        assertTrue(text, text.startsWith("**If this is an emergency, call your local emergency number first**"))
+        assertFalse(text, text.startsWith("**"))
         assertTrue(text, text.contains(boil))
+        for (plain in listOf("How do I make water safe to drink?", "how can I purify water")) {
+            val shownPlain = answer(ResearchOrchestrator(Retriever { _, _, _ -> emptyList() }, Recording("unused"), emergencyGuides = { guides })
+                .research(plain).toList())
+            assertTrue("$plain -> $shownPlain", shownPlain.contains(boil) && !shownPlain.startsWith("**"))
+        }
     }
 
     @Test fun aLearningQuestionShowsItsGuideOnAModelWithNoKnowledgeRoute() = runBlocking {
