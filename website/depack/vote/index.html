@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173b2e">
+  <title>Vote · de cent packs</title>
+  <meta name="description" content="ATLAS holders choose which collection the Field Atlas library gets next.">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://www.getfieldatlas.com/depack/vote/">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/depack/depack.css">
+  <script src="/depack/names.js" defer></script>
+  <script type="module" src="/depack/vote.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V6a2 2 0 0 1 2-2h11v3"/><path d="M16 13.5h1.5"/></symbol>
+  </svg>
+  <main>
+    <header class="masthead">
+      <div class="title">
+        <picture><source srcset="/assets/depack-mark.png" media="(prefers-reduced-motion: reduce)"><img class="logo" src="/assets/depack-mark.gif" width="88" height="88" alt=""></picture>
+        <div>
+          <h1>de cent packs</h1>
+          <p class="sub">ATLAS holders choose what gets made next.</p>
+        </div>
+      </div>
+      <div class="bar">
+        <nav class="tabs" aria-label="de cent packs">
+          <a class="tab" href="/depack/">Library</a>
+          <a class="tab" href="/depack/wanted/">Wanted</a>
+          <a class="tab" href="/depack/vote/" aria-current="page">Vote</a>
+        </nav>
+        <button type="button" class="wallet-button js-only" id="wallet-button" data-state="none"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span id="wallet-label">Connect wallet</span></button>
+      </div>
+    </header>
+
+    <noscript><p class="quiet">The vote needs JavaScript to read the round and sign with your wallet.</p></noscript>
+    <p class="quiet js-only vote-none" id="vote-none">No vote is open right now. Check back for the next round.</p>
+
+    <div class="vote-layout" id="vote-round" hidden>
+      <section class="panel pack-vote" id="pack-vote" aria-labelledby="vote-title">
+        <h2 id="vote-title">Which collection next?</h2>
+        <p class="vote-lede">Choose one, then sign. The winner becomes a <span id="vote-reward"></span> reward from the contributor pool for whoever builds it.</p>
+        <p class="vote-state" id="vote-state" aria-live="polite"></p>
+        <div class="vote-split" id="vote-split" aria-hidden="true"></div>
+        <p class="vote-legend" id="vote-legend"></p>
+        <fieldset class="ballot">
+          <legend class="visually-hidden">Collections in this round</legend>
+          <ol class="choices" id="vote-list"></ol>
+        </fieldset>
+        <p class="vote-you" id="vote-you" hidden></p>
+        <button type="button" class="btn vote-sign" id="vote-sign" hidden>Choose a collection</button>
+        <p class="vote-fine" id="vote-fine" hidden>No gas. Nothing is sent. Sign again any time to change it.</p>
+        <p class="give-status vote-status" id="vote-status" aria-live="polite"></p>
+        <details class="vote-rules">
+          <summary>How votes count</summary>
+          <ul>
+            <li>A vote is a message you sign in your wallet. It costs no gas and moves no tokens. Sign again to change it; your latest vote counts.</li>
+            <li>A vote weighs the ATLAS the wallet held on Base at block <span id="vote-block"></span>, when the round opened, so tokens moved later count for nothing.</li>
+            <li>No wallet counts for more than <span id="vote-cap"></span>.</li>
+            <li>Voting closes <span id="vote-close"></span>. The most ATLAS wins; on a tie, the most wallets. A tie on both runs the round again.</li>
+            <li>These wallets are not counted:<ul id="vote-excluded"></ul></li>
+            <li>Every signed vote is public. Anyone can check each signature and balance and recount with <code>tools/vote-tally.mjs</code> in the Field Atlas repository.</li>
+          </ul>
+        </details>
+      </section>
+
+      <aside class="panel vote-side" aria-label="Round">
+        <dl class="clock">
+          <dt id="clock-label">Closes in</dt>
+          <dd id="clock-value">…</dd>
+          <dd class="clock-at" id="clock-at"></dd>
+        </dl>
+        <dl class="side-stats">
+          <div><dt>Voted</dt><dd id="total-voted">…</dd></div>
+          <div><dt>ATLAS counted</dt><dd id="total-counted">…</dd></div>
+        </dl>
+        <h3 class="feed-title">Latest signed votes</h3>
+        <ol class="feed" id="vote-feed"></ol>
+        <p class="feed-empty" id="vote-feed-empty">No votes yet. The first signed vote shows here.</p>
+        <a class="quiet-link" id="vote-go" href="#pack-vote" hidden>Every signed vote, with signatures</a>
+      </aside>
+    </div>
+
+    <p class="rules">Candidates are collections people asked for on the Wanted tab. The winner is built from openly licensed sources and passes the same checks as the rest of the library before its reward is paid.</p>
+  </main>
+
+  <dialog class="card give" id="wallet" aria-labelledby="wallet-title">
+    <div class="card-head">
+      <p class="card-kicker">Wallet</p>
+      <h2 id="wallet-title">Connect a wallet</h2>
+      <button type="button" class="close" id="wallet-close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="card-body give-body">
+      <div class="wallets" id="wallet-wallets" hidden></div>
+      <div id="wallet-account" hidden>
+        <dl class="facts">
+          <div><dt>Address</dt><dd id="wallet-address"></dd></div>
+          <div><dt>Network</dt><dd id="wallet-network"></dd></div>
+          <div><dt>ATLAS when the round opened</dt><dd id="wallet-atlas"></dd></div>
+        </dl>
+        <button type="button" class="quiet-button" id="wallet-disconnect">Disconnect</button>
+      </div>
+      <p class="give-status" id="wallet-status" aria-live="polite"></p>
+      <p class="fine">Signing a vote never moves tokens or spends gas. This page only reads your address and asks for a signature.</p>
+    </div>
+  </dialog>
+
+  <footer class="foot">
+    <a href="/">Field Atlas</a>
+    <a href="https://github.com/0x94t3z/fieldatlas">GitHub</a>
+  </footer>
+</body>
+</html>

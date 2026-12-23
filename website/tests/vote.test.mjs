@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { tally, count, toAtlas, readVotes, votesUrl } from '../depack/vote.js';
+import { tally, count, toAtlas, readVotes, votesUrl, clock, ago } from '../depack/vote.js';
 import { voteTypedData, walletTypedData } from '../depack/vote-sign.js';
 import { castVote, listVotes, redisStore, roundKey, MAX_SKEW } from '../server/vote.js';
 import { makeVerifier } from '../server/chain.js';
@@ -226,6 +226,17 @@ test('the Redis store keeps one hash per round and sends one script per vote', a
   assert.deepEqual(sent[1].args, ['HGETALL', 'pack-vote:1']);
   const failing = redisStore({ url: 'u', token: 't', fetcher: async () => ({ ok: false, status: 401, json: async () => ({ error: 'WRONGPASS' }) }) });
   await assert.rejects(failing.all('k'), /WRONGPASS/);
+});
+
+test('the round clock and the feed times read at a glance', () => {
+  assert.equal(clock(6 * 86400 + 23 * 3600 + 59 * 60), '6d 23h');
+  assert.equal(clock(5 * 3600 + 12 * 60 + 30), '5h 12m');
+  assert.equal(clock(12 * 60 + 5), '12m');
+  assert.equal(clock(20), '1m');
+  assert.equal(ago(30), 'just now');
+  assert.equal(ago(12 * 60), '12 min ago');
+  assert.equal(ago(3 * 3600 + 5), '3 h ago');
+  assert.equal(ago(2 * 86400 + 1), '2 d ago');
 });
 
 test('vote.json names its rules and wallets', () => {

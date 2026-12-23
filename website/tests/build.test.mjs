@@ -17,7 +17,8 @@ test('the dePACK page lists every collection in the app catalog, with no buy pat
   // Saved vote rounds ship as depack/votes/round-N.json once there are any.
   const rounds = existsSync(new URL('../depack/votes/', import.meta.url))
     ? readdirSync(new URL('../depack/votes/', import.meta.url)).filter((name) => /^round-\d+\.json$/.test(name)).sort() : [];
-  assert.deepEqual(readdirSync(new URL('depack/', dist)).sort(), ['bounties.js', 'depack.css', 'depack.js', 'index.html', 'vote-sign.js', 'vote.js', 'vote.json', ...(rounds.length ? ['votes'] : []), 'wanted', 'wanted.json']);
+  assert.deepEqual(readdirSync(new URL('depack/', dist)).sort(), ['bounties.js', 'depack.css', 'depack.js', 'index.html', 'names.js', 'vote', 'vote-sign.js', 'vote.js', 'vote.json', ...(rounds.length ? ['votes'] : []), 'wanted', 'wanted.json']);
+  assert.deepEqual(readdirSync(new URL('depack/vote/', dist)), ['index.html']);
   if (rounds.length) assert.deepEqual(readdirSync(new URL('depack/votes/', dist)).sort(), rounds);
   // Bounties others start appear only once reviewed; the list ships empty.
   assert.deepEqual(JSON.parse(readFileSync(new URL('depack/wanted.json', dist), 'utf8')), { approved: [] });
@@ -29,11 +30,12 @@ test('the dePACK page lists every collection in the app catalog, with no buy pat
   execFileSync(process.execPath, ['tools/depack-list.mjs', '--check'], { cwd: new URL('../', import.meta.url) });
   // The library page stays the library; bounties live on the Wanted page.
   assert.doesNotMatch(html, /bounties\.js/);
-  const pages = { 'depack/index.html': ['depack'], 'depack/wanted/index.html': ['bounties', 'vote'] };
+  const pages = { 'depack/index.html': ['depack'], 'depack/wanted/index.html': ['names', 'bounties'], 'depack/vote/index.html': ['names', 'vote'] };
   for (const [file, scripts] of Object.entries(pages)) {
     const page = readFileSync(new URL(file, dist), 'utf8');
     assert.match(page, /name="robots" content="noindex"/, file);
     assert.match(page, /href="\/depack\/wanted\/"/, file);
+    assert.match(page, /href="\/depack\/vote\/"/, file);
     assert.doesNotMatch(page, /bankr\.bot\/terminal|dexscreener|\bbuy\b|\bfree\b/i, file);
     // No ticker on the pages.
     assert.doesNotMatch(page, /dePACK|\$PACK/, file);
@@ -55,7 +57,8 @@ test('the dePACK page lists every collection in the app catalog, with no buy pat
 
 test('the Wanted page reads only Base and ENS and pays only the poidh contract, with the builder code', () => {
   const root = new URL('../', import.meta.url);
-  const js = readFileSync(new URL('depack/bounties.js', root), 'utf8');
+  // The page's own code and the shared wallet-name lookup it loads.
+  const js = readFileSync(new URL('depack/bounties.js', root), 'utf8') + readFileSync(new URL('depack/names.js', root), 'utf8');
   const policy = JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8')).headers[0].headers
     .find(header => header.key === 'Content-Security-Policy').value;
   assert.match(policy, /connect-src 'self' https:\/\/mainnet\.base\.org https:\/\/ethereum-rpc\.publicnode\.com;/);
@@ -79,7 +82,8 @@ test('the collection vote only asks a wallet to sign, and keeps its server code 
   const vote = readFileSync(new URL('depack/vote.js', root), 'utf8');
   assert.deepEqual([...new Set(vote.match(/https:\/\/[a-z.-]+/g))].sort(), ['https://basescan.org', 'https://github.com', 'https://mainnet.base.org']);
   assert.deepEqual([...new Set(vote.match(/'(?:eth|wallet)_[A-Za-z0-9_]+'/g))].sort(),
-    ["'eth_chainId'", "'eth_requestAccounts'", "'eth_signTypedData_v4'", "'wallet_addEthereumChain'", "'wallet_switchEthereumChain'"]);
+    // eth_call goes to the public Base endpoint, to show a wallet's ATLAS before it signs; the rest go to the wallet.
+    ["'eth_accounts'", "'eth_call'", "'eth_chainId'", "'eth_requestAccounts'", "'eth_signTypedData_v4'", "'wallet_addEthereumChain'", "'wallet_revokePermissions'", "'wallet_switchEthereumChain'"]);
   assert.doesNotMatch(vote, /eth_sendTransaction|personal_sign|innerHTML|insertAdjacentHTML|eval\(|new Function/);
   const dist = new URL('../dist/', import.meta.url);
   assert.ok(!readdirSync(dist).includes('api') && !readdirSync(dist).includes('server') && !readdirSync(dist).includes('node_modules'));

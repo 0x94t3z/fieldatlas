@@ -25,11 +25,13 @@
     "candidates": [
       {
         "name": "College Physics 2e: mechanics with worked examples",
-        "issue": 41
+        "issue": 41,
+        "short": "College Physics 2e"
       },
       {
         "name": "Intermediate Algebra",
-        "issue": 40
+        "issue": 40,
+        "short": "Intermediate Algebra"
       }
     ]
   }

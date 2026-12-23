@@ -53,7 +53,7 @@ pushed before a release is published; the next push after publishing deploys the
 command runs the same check again, so a link that breaks between the two still stops the build. `build.mjs` copies an explicit allowlist of public files to `dist/`.
 Tests, node_modules, private evidence, and Android files are not published.
 The pages need no environment variables, paid plan, or custom domain. The one exception is the collection
-vote on the Wanted page: `api/vote.js` is a Vercel function that checks each signed vote against Base and keeps it
+vote on the Vote tab (`depack/vote/`): `api/vote.js` is a Vercel function that checks each signed vote against Base and keeps it
 in Upstash Redis. Connect a free Upstash Redis database to the project from Vercel's Storage tab; that sets
 `KV_REST_API_URL` and `KV_REST_API_TOKEN` (the `UPSTASH_REDIS_REST_*` names work too). `BASE_RPC_URL` is optional
 and defaults to the public Base endpoint. Until a round has a block and dates in `depack/vote.json`, the vote stays
