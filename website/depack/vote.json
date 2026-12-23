@@ -1,0 +1,36 @@
+{
+  "token": "0xb462a5039a540883508ee37b5cf3999647557ba3",
+  "capAtlas": 1000000000,
+  "reward": 50000000,
+  "excluded": [
+    {
+      "address": "0xc698865c38eC12b475AA55764d447566dd54c758",
+      "why": "Maintainer wallet"
+    },
+    {
+      "address": "0x72d14fb194624b835a91b914e8dbc2abac250a6a",
+      "why": "Maintainer wallet that receives the token's fees and vest"
+    },
+    {
+      "address": "0x527C6fb80013882280CE4DB88E720F0fd8b1AEa2",
+      "why": "Contributor reward pool"
+    }
+  ],
+  "round": {
+    "id": 1,
+    "block": 74348082,
+    "start": 1798059992,
+    "end": 1798664792,
+    "saved": false,
+    "candidates": [
+      {
+        "name": "College Physics 2e: mechanics with worked examples",
+        "issue": 41
+      },
+      {
+        "name": "Intermediate Algebra",
+        "issue": 40
+      }
+    ]
+  }
+}

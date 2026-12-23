@@ -246,6 +246,29 @@ button.onpoidh { padding: 0; border: 0; background: none; font-family: inherit; 
 .ask h3 { margin: 0; font: 400 1.3rem/1.2 var(--serif); }
 .ask p { margin: .2rem 0 0; color: var(--muted); font-size: .9rem; }
 .ask .btn { min-height: 2.9rem; padding: 0 1.25rem; font-size: .92rem; }
+/* Next collection vote: one row per candidate, its bar scaled to the leader, signed in the visitor's wallet. */
+.vote-lede { margin: 0 0 1rem; max-width: 40rem; color: var(--muted); }
+.choices { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.choice { display: grid; gap: .55rem; padding: 1rem 1.1rem; background: var(--raised); border-radius: .9rem; }
+.choice.is-winner { box-shadow: inset 0 0 0 2px var(--gold); }
+.choice-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.choice-head b { min-width: 0; font: 400 1.15rem/1.3 var(--serif); overflow-wrap: anywhere; }
+.choice-link { font-size: .85rem; color: var(--muted); }
+.choice-bar { display: block; height: .5rem; background: var(--deep); border-radius: 999px; overflow: hidden; }
+.choice-fill { display: block; height: 100%; background: var(--gold); border-radius: 999px; }
+.choice-figures { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.choice-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.choice-vote { padding: 0 1.1rem; }
+.pack-vote .wallets { margin-top: .9rem; }
+.pack-vote .vote-status { margin-top: .9rem; min-height: 1.3em; }
+.vote-status:empty { display: none; }
+.vote-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.25rem; margin-top: 1rem; }
+.vote-state { margin: 0; flex: 1 1 18rem; }
+.vote-counted { margin: 0; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vote-rules { margin-top: 1rem; max-width: 40rem; font-size: .88rem; color: var(--muted); }
+.vote-rules summary { display: inline-flex; align-items: center; min-height: 2.75rem; cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.vote-rules ul { display: grid; gap: .35rem; margin: .25rem 0 0; padding-left: 1.2rem; }
+.vote-rules code { font: .78rem/1.45 var(--mono); overflow-wrap: anywhere; }
 .wanted-book .byline { margin: .35rem 0 0; font-size: .78rem; color: var(--paper-muted); overflow-wrap: anywhere; }
 .ask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.1rem; }
 .quiet-link { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: .92rem; color: var(--ink); }

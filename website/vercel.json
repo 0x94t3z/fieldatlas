@@ -4,6 +4,9 @@
   "buildCommand": "npm run build",
   "ignoreCommand": "node tools/check-release-links.mjs && exit 1 || exit 0",
   "outputDirectory": "dist",
+  "functions": {
+    "api/vote.js": { "includeFiles": "depack/vote.json" }
+  },
   "headers": [
     {
       "source": "/(.*)",

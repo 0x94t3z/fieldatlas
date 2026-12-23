@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 test('build publishes only the public allowlist', () => {
   execFileSync(process.execPath, ['build.mjs'], { cwd: new URL('../', import.meta.url) });
@@ -14,7 +14,11 @@ test('build publishes only the public allowlist', () => {
 
 test('the dePACK page lists every collection in the app catalog, with no buy path', () => {
   const dist = new URL('../dist/', import.meta.url);
-  assert.deepEqual(readdirSync(new URL('depack/', dist)).sort(), ['bounties.js', 'depack.css', 'depack.js', 'index.html', 'wanted', 'wanted.json']);
+  // Saved vote rounds ship as depack/votes/round-N.json once there are any.
+  const rounds = existsSync(new URL('../depack/votes/', import.meta.url))
+    ? readdirSync(new URL('../depack/votes/', import.meta.url)).filter((name) => /^round-\d+\.json$/.test(name)).sort() : [];
+  assert.deepEqual(readdirSync(new URL('depack/', dist)).sort(), ['bounties.js', 'depack.css', 'depack.js', 'index.html', 'vote-sign.js', 'vote.js', 'vote.json', ...(rounds.length ? ['votes'] : []), 'wanted', 'wanted.json']);
+  if (rounds.length) assert.deepEqual(readdirSync(new URL('depack/votes/', dist)).sort(), rounds);
   // Bounties others start appear only once reviewed; the list ships empty.
   assert.deepEqual(JSON.parse(readFileSync(new URL('depack/wanted.json', dist), 'utf8')), { approved: [] });
   assert.deepEqual(readdirSync(new URL('depack/wanted/', dist)), ['index.html']);
@@ -25,8 +29,8 @@ test('the dePACK page lists every collection in the app catalog, with no buy pat
   execFileSync(process.execPath, ['tools/depack-list.mjs', '--check'], { cwd: new URL('../', import.meta.url) });
   // The library page stays the library; bounties live on the Wanted page.
   assert.doesNotMatch(html, /bounties\.js/);
-  const pages = { 'depack/index.html': 'depack', 'depack/wanted/index.html': 'bounties' };
-  for (const [file, script] of Object.entries(pages)) {
+  const pages = { 'depack/index.html': ['depack'], 'depack/wanted/index.html': ['bounties', 'vote'] };
+  for (const [file, scripts] of Object.entries(pages)) {
     const page = readFileSync(new URL(file, dist), 'utf8');
     assert.match(page, /name="robots" content="noindex"/, file);
     assert.match(page, /href="\/depack\/wanted\/"/, file);
@@ -34,7 +38,10 @@ test('the dePACK page lists every collection in the app catalog, with no buy pat
     // No ticker on the pages.
     assert.doesNotMatch(page, /dePACK|\$PACK/, file);
     // The site's security policy allows no inline styles or scripts.
-    assert.doesNotMatch(page, new RegExp(`<script(?! src="/depack/${script}\\.js" defer></script>)|style=`), file);
+    const allowed = scripts.map(name => (name === 'vote' ? '<script type="module" src="/depack/vote.js"></script>' : `<script src="/depack/${name}.js" defer></script>`));
+    assert.equal([...page.matchAll(/<script\b[^>]*>(?:<\/script>)?/g)].length, allowed.length, file);
+    for (const tag of allowed) assert.ok(page.includes(tag), `${file} lacks ${tag}`);
+    assert.doesNotMatch(page, /style=/, file);
     for (const ref of page.matchAll(/(?:src|srcset|href)="(\/[^"]+)"/g)) {
       const path = ref[1].replace(/^\//, '').replace(/\?.*$/, '').replace(/\/$/, '/index.html') || 'index.html';
       assert.ok(readdirSync(new URL(path.replace(/[^/]+$/, '') || './', dist)).includes(path.split('/').pop()), `missing ${path} in ${file}`);
@@ -65,6 +72,20 @@ test('the Wanted page reads only Base and ENS and pays only the poidh contract, 
   assert.equal(suffix.subarray(0, length).toString('ascii'), 'bc_diey6oig');
   assert.equal(suffix.length, length + 18);
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|eval\(|new Function/);
+});
+
+test('the collection vote only asks a wallet to sign, and keeps its server code out of the published site', () => {
+  const root = new URL('../', import.meta.url);
+  const vote = readFileSync(new URL('depack/vote.js', root), 'utf8');
+  assert.deepEqual([...new Set(vote.match(/https:\/\/[a-z.-]+/g))].sort(), ['https://basescan.org', 'https://github.com', 'https://mainnet.base.org']);
+  assert.deepEqual([...new Set(vote.match(/'(?:eth|wallet)_[A-Za-z0-9_]+'/g))].sort(),
+    ["'eth_chainId'", "'eth_requestAccounts'", "'eth_signTypedData_v4'", "'wallet_addEthereumChain'", "'wallet_switchEthereumChain'"]);
+  assert.doesNotMatch(vote, /eth_sendTransaction|personal_sign|innerHTML|insertAdjacentHTML|eval\(|new Function/);
+  const dist = new URL('../dist/', import.meta.url);
+  assert.ok(!readdirSync(dist).includes('api') && !readdirSync(dist).includes('server') && !readdirSync(dist).includes('node_modules'));
+  // The function reads the round from the same vote.json the page shows.
+  const functions = JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8')).functions;
+  assert.deepEqual(functions, { 'api/vote.js': { includeFiles: 'depack/vote.json' } });
 });
 
 test('published favicon fallbacks have valid image sizes and HTML declarations', () => {

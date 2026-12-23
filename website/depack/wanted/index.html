@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/depack/depack.css">
   <script src="/depack/bounties.js" defer></script>
+  <script type="module" src="/depack/vote.js"></script>
 </head>
 <body>
   <svg width="0" height="0" class="sprite" aria-hidden="true">
@@ -67,6 +68,30 @@
           <button type="button" class="btn js-only" id="start-open"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Start a bounty</button>
         </div>
       </div>
+    </section>
+
+    <section class="wanted pack-vote" id="pack-vote" aria-labelledby="vote-title" hidden>
+      <h2 id="vote-title">Next collection vote</h2>
+      <p class="vote-lede">ATLAS holders choose which requested collection is made next. The winner becomes a <span id="vote-reward"></span> reward from the contributor pool.</p>
+      <ol class="choices" id="vote-list"></ol>
+      <div class="wallets" id="vote-wallets" hidden></div>
+      <p class="give-status vote-status" id="vote-status" aria-live="polite"></p>
+      <div class="vote-foot">
+        <p class="vote-state" id="vote-state" aria-live="polite"></p>
+        <p class="vote-counted" id="vote-counted"></p>
+        <a class="choice-link" id="vote-go" href="#pack-vote" hidden>Every signed vote</a>
+      </div>
+      <details class="vote-rules">
+        <summary>How votes count</summary>
+        <ul>
+          <li>A vote is a message you sign in your wallet. It costs no gas and moves no tokens. Sign again to change it; your latest vote counts.</li>
+          <li>A vote weighs the ATLAS the wallet held on Base at block <span id="vote-block"></span>, when the round opened, so tokens moved later count for nothing.</li>
+          <li>No wallet counts for more than <span id="vote-cap"></span>.</li>
+          <li>The most ATLAS wins; on a tie, the most wallets. A tie on both runs the round again.</li>
+          <li>These wallets are not counted:<ul id="vote-excluded"></ul></li>
+          <li>Every signed vote is public. Anyone can check each signature and balance and recount with <code>tools/vote-tally.mjs</code> in the Field Atlas repository.</li>
+        </ul>
+      </details>
     </section>
 
     <section class="wanted" id="paid" aria-labelledby="paid-title" hidden>

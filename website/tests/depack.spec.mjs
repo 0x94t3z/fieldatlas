@@ -143,6 +143,12 @@ test.beforeEach(async ({ page }) => {
   // No test reaches the real chain. Later routes win in Playwright, so this sits after the catch-all above,
   // and a test that needs the chain answers for it with a route of its own.
   await page.route('https://mainnet.base.org/**', route => route.abort());
+  // The collection vote's list comes from a Vercel function the static test server does not run; the vote has
+  // its own tests in vote.spec.mjs, so here it is an empty list for whatever round vote.json describes.
+  await page.route('**/api/vote**', route => {
+    const round = Number(new URL(route.request().url()).searchParams.get('round'));
+    return route.fulfill({ json: { round, votes: [] } });
+  });
   // The ENS lookup answers "no name" unless a test sets one.
   await page.route('https://ethereum-rpc.publicnode.com/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: poidh.ensNone }) }));
 });
