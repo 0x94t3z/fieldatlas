@@ -1,0 +1,16 @@
+{
+  "round": 1,
+  "block": 74348082,
+  "start": 1798059992,
+  "end": 1798664792,
+  "votes": [
+    {
+      "voter": "0xb35f3b5811f18d5d44f4dc106cd1e4f44a02d6bc",
+      "collection": "College Physics 2e: mechanics with worked examples",
+      "round": 1,
+      "time": 1798373682,
+      "balance": "7584575346203603110049743",
+      "signature": "0x77c187945f5ead818623a9feb8648e3f29175067fe849fb958f46e6a0a6c88f50536de3a1b5da8e1f192f617bd1f20f7892bdf0810ac89ed0275f77c6820b2281b"
+    }
+  ]
+}

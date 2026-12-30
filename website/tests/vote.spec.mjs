@@ -8,7 +8,8 @@ const wallet = (n) => `0x${n.toString(16).padStart(40, '0')}`;
 const units = (atlas) => (BigInt(atlas) * 10n ** 18n).toString();
 const now = () => Math.floor(Date.now() / 1000);
 const BLOCK = 74000000;
-const roundAt = (start, end) => ({ ...config.round, block: BLOCK, start, end });
+// Test rounds start unsaved whatever the real round is, so they read the faked live list; the saved case opts in.
+const roundAt = (start, end) => ({ ...config.round, block: BLOCK, start, end, saved: false });
 const openRound = () => roundAt(now() - 3600, now() + 86400 + 120);
 const closedRound = () => roundAt(now() - 9 * 86400, now() - 2 * 86400);
 // Physics: one wallet at 3B (capped to 1B) and the maintainer's 9B (not counted). Algebra: two wallets, 400M + 350M.
